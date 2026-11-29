@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a2530">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kampüs">
+<title>Kıbrıs Kampüs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: { ink:'#0a2530', sea:'#0e7c8a', foam:'#eef5f4', lemon:'#f3d43b' },
+  fontFamily: { display:['Bricolage Grotesque','system-ui','sans-serif'], body:['Figtree','system-ui','sans-serif'] }
+}}};
+</script>
+<style>
+  body { font-family:'Figtree',system-ui,sans-serif; background:#eef5f4; color:#0a2530; }
+  .nav-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
+  button:focus-visible { outline:3px solid #f3d43b; outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce){ * { transition:none !important; } }
+</style>
+</head>
+<body>
+  <div id="app" class="max-w-md mx-auto min-h-screen"></div>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
