@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Yönetim · Kıbrıs Kampüs</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#0a2530',sea:'#0e7c8a',foam:'#eef5f4',lemon:'#f3d43b'}}}}</script>
+<style>
+  body{font-family:'Figtree',system-ui,sans-serif;background:#eef5f4;color:#0a2530}
+  h1,h2,.d{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800}
+  .inp{width:100%;border:1px solid #0a253033;border-radius:.75rem;padding:.6rem .8rem;background:#fff}
+  .btn{border-radius:.75rem;padding:.55rem 1rem;font-weight:600;background:#0a2530;color:#fff}
+  .btn2{border-radius:.75rem;padding:.4rem .8rem;font-weight:600;background:#fff;border:1px solid #0a253033}
+  button:focus-visible,.inp:focus-visible{outline:3px solid #f3d43b;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app" class="max-w-3xl mx-auto p-4"></div>
+<script src="js/config.js"></script>
+<script>
+const C = window.CONFIG || {}, BASE = (C.SUPABASE_URL || '').trim().replace(/\/+$/, ''), KEY = (C.SUPABASE_ANON_KEY || '').trim();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S; try { S = JSON.parse(localStorage.getItem('kk_admin')); } catch { S = null; }
+const saveS = v => { S = v; try { v ? localStorage.setItem('kk_admin', JSON.stringify(v)) : localStorage.removeItem('kk_admin'); } catch {} };
+const ST = { table: 'guides', rows: [], cities: [], unis: [], editing: null, msg: '', err: '', denied: false };
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---------- Tablo tanımları ----------
+const REF_C = {k:'city_id', l:'Şehir', t:'ref', ref:'cities', nl:'Tüm KKTC'};
+const REF_U = {k:'university_id', l:'Üniversite', t:'ref', ref:'unis', nl:'Şehirdeki tüm üniversiteler'};
+const T = {
+  guides: { label:'Rehberler', title:'title', ord:'display_order', sub:r => r.category + (r.is_published ? '' : ' · taslak'), fields:[
+    REF_C, REF_U,
+    {k:'category', l:'Kategori', t:'sel', req:1, o:[['ulasim','Ulaşım'],['resmi_islemler','Resmî işlemler'],['hat_banka','Hat ve banka'],['barinma','Barınma'],['kampus_yasam','Kampüs yaşamı']]},
+    {k:'title', l:'Başlık', req:1}, {k:'summary', l:'Kısa özet'},
+    {k:'content', l:'İçerik (## başlık, - madde, **kalın** kullanabilirsin)', t:'area'},
+    {k:'checklist_json', l:'Yapılacaklar (her satıra bir adım)', t:'lines'},
+    {k:'display_order', l:'Sıra', t:'num'}, {k:'is_published', l:'Yayında', t:'chk', def:true}]},
+  emergency_and_pharmacies: { label:'Eczane ve acil', title:'name', ord:'created_at.desc', sub:r => (r.type === 'pharmacy' ? 'Nöbetçi eczane ' + (r.valid_date || '') : 'Acil') + ' · ' + (r.phone || ''), fields:[
+    {k:'type', l:'Tür', t:'sel', req:1, o:[['pharmacy','Nöbetçi eczane'],['emergency','Acil numara']]},
+    REF_C, {k:'name', l:'Ad', req:1}, {k:'phone', l:'Telefon'}, {k:'address', l:'Adres'},
+    {k:'map_url', l:'Harita linki'}, {k:'valid_date', l:'Geçerli tarih (nöbetçi eczane için)', t:'date', def:'today'}]},
+  sponsors_and_deals: { label:'Fırsatlar', title:'business_name', ord:'created_at.desc', sub:r => r.offer_text, fields:[
+    REF_C, REF_U, {k:'business_name', l:'İşletme adı', req:1}, {k:'offer_text', l:'Teklif (örn. Öğrenci kimliğine %15 indirim)', req:1},
+    {k:'category', l:'Kategori', t:'sel', req:1, o:[['kafe','Kafe'],['kirtasiye','Kırtasiye'],['berber','Berber'],['yurt','Yurt'],['diger','Diğer']]},
+    {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
+  cities: { label:'Şehirler', title:'name', ord:'display_order', sub:r => r.is_active ? 'aktif' : 'yakında', fields:[
+    {k:'name', l:'Ad', req:1}, {k:'slug', l:'Kısa ad (küçük harf, boşluksuz)', req:1}, {k:'display_order', l:'Sıra', t:'num'}, {k:'is_active', l:'Aktif', t:'chk'}]},
+  universities: { label:'Üniversiteler', title:'short_name', ord:'short_name', sub:r => r.name + (r.is_active ? '' : ' · yakında'), fields:[
+    {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, {k:'name', l:'Tam ad', req:1}, {k:'short_name', l:'Kısa ad', req:1}, {k:'is_active', l:'Aktif', t:'chk'}]}
+};
+
+// ---------- Ağ ----------
+async function authCall(grant, body) {
+  const r = await fetch(`${BASE}/auth/v1/token?grant_type=${grant}`, { method:'POST', headers:{ apikey:KEY, 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.msg || d.error_description || d.message || 'Giriş başarısız');
+  saveS({ access_token:d.access_token, refresh_token:d.refresh_token, uid:d.user.id, email:d.user.email });
+}
+async function rest(path, opt = {}, retry = true) {
+  const r = await fetch(`${BASE}/rest/v1/${path}`, { ...opt, headers:{ apikey:KEY, Authorization:'Bearer ' + S.access_token, 'Content-Type':'application/json', Prefer:'return=minimal', ...(opt.headers || {}) } });
+  if (r.status === 401 && retry && S.refresh_token) {
+    try { await authCall('refresh_token', { refresh_token:S.refresh_token }); return rest(path, opt, false); } catch { saveS(null); throw new Error('Oturum süresi doldu, tekrar giriş yap.'); }
+  }
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.message || 'HTTP ' + r.status); }
+  return r.status === 204 || opt.method ? null : r.json();
+}
+const load = async () => { ST.rows = await rest(`${ST.table}?select=*&order=${T[ST.table].ord}`); };
+const loadRefs = async () => {
+  [ST.cities, ST.unis] = await Promise.all([rest('cities?select=id,name&order=display_order'), rest('universities?select=id,short_name&order=short_name')]);
+};
+
+// ---------- Görünüm ----------
+function fieldHtml(f, v) {
+  const id = 'f_' + f.k, lab = `<label class="block text-sm font-semibold mb-1" for="${id}">${f.l}${f.req ? ' *' : ''}</label>`;
+  if (f.t === 'chk') return `<label class="flex items-center gap-2 mb-3"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}> ${f.l}</label>`;
+  let inp;
+  if (f.t === 'area') inp = `<textarea id="${id}" rows="7" class="inp">${esc(v)}</textarea>`;
+  else if (f.t === 'lines') inp = `<textarea id="${id}" rows="5" class="inp">${esc((v || []).map(x => x.text).join('\n'))}</textarea>`;
+  else if (f.t === 'sel') inp = `<select id="${id}" class="inp">${f.o.map(([a, b]) => `<option value="${a}" ${v === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  else if (f.t === 'ref') { const L = f.ref === 'cities' ? ST.cities : ST.unis, nm = f.ref === 'cities' ? 'name' : 'short_name';
+    inp = `<select id="${id}" class="inp">${f.req ? '' : `<option value="">${f.nl}</option>`}${L.map(x => `<option value="${x.id}" ${v === x.id ? 'selected' : ''}>${esc(x[nm])}</option>`).join('')}</select>`; }
+  else inp = `<input id="${id}" type="${f.t === 'num' ? 'number' : f.t === 'date' ? 'date' : 'text'}" value="${esc(v)}" class="inp">`;
+  return `<div class="mb-3">${lab}${inp}</div>`;
+}
+function formView() {
+  const row = ST.editing.id ? ST.editing : null, t = T[ST.table];
+  return `<form id="rec" class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-4">${row ? 'Düzenle' : 'Yeni ekle'}</h2>
+    ${t.fields.map(f => fieldHtml(f, row ? row[f.k] : f.def === 'today' ? today() : f.def ?? (f.t === 'num' ? 0 : ''))).join('')}
+    <div class="flex gap-2 mt-4"><button class="btn" type="submit">Kaydet</button><button class="btn2" type="button" data-act="cancel">Vazgeç</button></div></form>`;
+}
+function listView() {
+  const t = T[ST.table];
+  return (ST.rows.length ? ST.rows.map(r => `<div class="flex items-center justify-between gap-3 bg-white rounded-xl p-3 mb-2">
+    <div class="min-w-0"><b class="block truncate">${esc(r[t.title])}</b><span class="text-xs text-ink/50">${esc(t.sub(r))}</span></div>
+    <div class="flex gap-2 shrink-0"><button class="btn2" data-act="edit" data-id="${r.id}">Düzenle</button><button class="btn2 text-red-700" data-act="del" data-id="${r.id}">Sil</button></div></div>`).join('')
+    : '<p class="text-ink/50 py-6 text-center">Henüz kayıt yok.</p>');
+}
+function render() {
+  const a = $('app');
+  if (!BASE || !KEY) return a.innerHTML = '<p class="bg-lemon/60 rounded-xl p-4">js/config.js eksik ya da boş.</p>';
+  if (!S) return a.innerHTML = `<form id="login" class="bg-white rounded-2xl p-6 mt-16 max-w-sm mx-auto"><h1 class="text-2xl mb-4">Yönetim girişi</h1>
+    ${ST.err ? `<p class="bg-lemon/60 rounded-lg p-2 text-sm mb-3">${esc(ST.err)}</p>` : ''}
+    <label class="block text-sm font-semibold mb-1" for="em">E-posta</label><input id="em" type="email" class="inp mb-3" autocomplete="username">
+    <label class="block text-sm font-semibold mb-1" for="pw">Şifre</label><input id="pw" type="password" class="inp mb-4" autocomplete="current-password">
+    <button class="btn w-full" type="submit">Giriş yap</button></form>`;
+  const head = `<header class="flex items-center justify-between mb-4"><h1 class="text-2xl">Yönetim</h1>
+    <span class="text-sm text-ink/60">${esc(S.email)} <button class="underline ml-2" data-act="logout">Çıkış</button></span></header>`;
+  if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
+  a.innerHTML = head + `<nav class="flex flex-wrap gap-2 mb-4">${Object.entries(T).map(([k, v]) =>
+    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}</nav>
+    ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
+    ${ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+}
+
+// ---------- Olaylar ----------
+function collect() {
+  const p = {};
+  for (const f of T[ST.table].fields) {
+    const el = $('f_' + f.k); let v;
+    if (f.t === 'chk') v = el.checked;
+    else if (f.t === 'num') v = parseInt(el.value, 10) || 0;
+    else if (f.t === 'lines') v = el.value.split('\n').map(x => x.trim()).filter(Boolean).map((text, i) => ({ id:i + 1, text }));
+    else { v = el.value.trim(); if (!v) v = null; }
+    if (f.req && (v === null || v === '')) throw new Error(f.l + ' zorunlu.');
+    p[f.k] = v;
+  }
+  return p;
+}
+async function run(fn) {
+  ST.err = ''; ST.msg = '';
+  try { await fn(); } catch (e) { ST.err = e.message; if (!S) ST.denied = false; }
+  render();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
+  switch (b.dataset.act) {
+    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; return run(load);
+    case 'new': ST.editing = {}; return render();
+    case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
+    case 'cancel': ST.editing = null; return render();
+    case 'logout': saveS(null); ST.err = ''; return render();
+    case 'del': if (!confirm('Bu kayıt silinsin mi?')) return;
+      return run(async () => { await rest(`${ST.table}?id=eq.${id}`, { method:'DELETE' }); await load(); ST.msg = 'Silindi.'; });
+  }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'login') return run(async () => { await authCall('password', { email:$('em').value.trim(), password:$('pw').value }); await boot(); });
+  if (e.target.id === 'rec') return run(async () => {
+    const body = JSON.stringify(collect()), id = ST.editing.id;
+    await rest(id ? `${ST.table}?id=eq.${id}` : ST.table, { method:id ? 'PATCH' : 'POST', body });
+    ST.editing = null; await load(); ST.msg = 'Kaydedildi.';
+  });
+});
+
+async function boot() {
+  if (!S) return;
+  const p = await rest(`profiles?id=eq.${S.uid}&select=role`);
+  ST.denied = !(p && p[0] && p[0].role === 'admin');
+  if (!ST.denied) { await loadRefs(); await load(); }
+}
+render();
+boot().then(render).catch(e => { ST.err = e.message; render(); });
+</script>
+</body>
+</html>
