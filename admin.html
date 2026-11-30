@@ -35,10 +35,11 @@ const REF_U = {k:'university_id', l:'Üniversite', t:'ref', ref:'unis', nl:'Şeh
 const T = {
   guides: { label:'Rehberler', title:'title', ord:'display_order', sub:r => r.category + (r.is_published ? '' : ' · taslak'), fields:[
     REF_C, REF_U,
-    {k:'category', l:'Kategori', t:'sel', req:1, o:[['ulasim','Ulaşım'],['resmi_islemler','Resmî işlemler'],['hat_banka','Hat ve banka'],['barinma','Barınma'],['kampus_yasam','Kampüs yaşamı']]},
+    {k:'category', l:'Kategori', t:'sel', req:1, o:[['saglik','Sağlık'],['acil','Acil durumlar'],['ulasim','Ulaşım'],['resmi_islemler','Resmî işlemler'],['hat_banka','Hat ve banka'],['barinma','Barınma'],['kampus_yasam','Kampüs yaşamı']]},
     {k:'title', l:'Başlık', req:1}, {k:'summary', l:'Kısa özet'},
     {k:'content', l:'İçerik (## başlık, - madde, **kalın** kullanabilirsin)', t:'area'},
     {k:'checklist_json', l:'Yapılacaklar (her satıra bir adım)', t:'lines'},
+    {k:'places_type', l:'Bu rehberde gösterilecek yerler', t:'sel', nl:'Yok', o:[['operator_store','Operatör bayileri'],['bank','Banka şubeleri'],['other','Diğer']]},
     {k:'display_order', l:'Sıra', t:'num'}, {k:'is_published', l:'Yayında', t:'chk', def:true}]},
   emergency_and_pharmacies: { label:'Eczane ve acil', title:'name', ord:'created_at.desc', sub:r => (r.type === 'pharmacy' ? 'Nöbetçi eczane ' + (r.valid_date || '') : 'Acil') + ' · ' + (r.phone || ''), fields:[
     {k:'type', l:'Tür', t:'sel', req:1, o:[['pharmacy','Nöbetçi eczane'],['emergency','Acil numara']]},
@@ -48,6 +49,11 @@ const T = {
     REF_C, REF_U, {k:'business_name', l:'İşletme adı', req:1}, {k:'offer_text', l:'Teklif (örn. Öğrenci kimliğine %15 indirim)', req:1},
     {k:'category', l:'Kategori', t:'sel', req:1, o:[['kafe','Kafe'],['kirtasiye','Kırtasiye'],['berber','Berber'],['yurt','Yurt'],['diger','Diğer']]},
     {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
+  places: { label:'Yerler (bayi, şube)', title:'name', ord:'brand', sub:r => (r.brand || '') + ' · ' + (r.address || ''), fields:[
+    {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, REF_U,
+    {k:'type', l:'Tür', t:'sel', req:1, o:[['operator_store','Operatör bayisi'],['bank','Banka şubesi'],['other','Diğer']]},
+    {k:'brand', l:'Marka (örn. KKTC Telsim, Kuzey Kıbrıs Turkcell)'}, {k:'name', l:'Yer adı', req:1}, {k:'address', l:'Adres'}, {k:'phone', l:'Telefon'},
+    {k:'map_url', l:'Harita linki (boşsa adresten otomatik oluşur)'}, {k:'lat', l:'Enlem (isteğe bağlı)', t:'dec'}, {k:'lng', l:'Boylam (isteğe bağlı)', t:'dec'}]},
   cities: { label:'Şehirler', title:'name', ord:'display_order', sub:r => r.is_active ? 'aktif' : 'yakında', fields:[
     {k:'name', l:'Ad', req:1}, {k:'slug', l:'Kısa ad (küçük harf, boşluksuz)', req:1}, {k:'display_order', l:'Sıra', t:'num'}, {k:'is_active', l:'Aktif', t:'chk'}]},
   universities: { label:'Üniversiteler', title:'short_name', ord:'short_name', sub:r => r.name + (r.is_active ? '' : ' · yakında'), fields:[
@@ -81,10 +87,10 @@ function fieldHtml(f, v) {
   let inp;
   if (f.t === 'area') inp = `<textarea id="${id}" rows="7" class="inp">${esc(v)}</textarea>`;
   else if (f.t === 'lines') inp = `<textarea id="${id}" rows="5" class="inp">${esc((v || []).map(x => x.text).join('\n'))}</textarea>`;
-  else if (f.t === 'sel') inp = `<select id="${id}" class="inp">${f.o.map(([a, b]) => `<option value="${a}" ${v === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  else if (f.t === 'sel') inp = `<select id="${id}" class="inp">${f.nl ? `<option value="">${f.nl}</option>` : ''}${f.o.map(([a, b]) => `<option value="${a}" ${v === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
   else if (f.t === 'ref') { const L = f.ref === 'cities' ? ST.cities : ST.unis, nm = f.ref === 'cities' ? 'name' : 'short_name';
     inp = `<select id="${id}" class="inp">${f.req ? '' : `<option value="">${f.nl}</option>`}${L.map(x => `<option value="${x.id}" ${v === x.id ? 'selected' : ''}>${esc(x[nm])}</option>`).join('')}</select>`; }
-  else inp = `<input id="${id}" type="${f.t === 'num' ? 'number' : f.t === 'date' ? 'date' : 'text'}" value="${esc(v)}" class="inp">`;
+  else inp = `<input id="${id}" type="${f.t === 'num' || f.t === 'dec' ? 'number' : f.t === 'date' ? 'date' : 'text'}" ${f.t === 'dec' ? 'step="any"' : ''} value="${esc(v)}" class="inp">`;
   return `<div class="mb-3">${lab}${inp}</div>`;
 }
 function formView() {
@@ -125,6 +131,7 @@ function collect() {
     if (f.t === 'chk') v = el.checked;
     else if (f.t === 'num') v = parseInt(el.value, 10) || 0;
     else if (f.t === 'lines') v = el.value.split('\n').map(x => x.trim()).filter(Boolean).map((text, i) => ({ id:i + 1, text }));
+    else if (f.t === 'dec') v = el.value.trim() === '' ? null : parseFloat(el.value);
     else { v = el.value.trim(); if (!v) v = null; }
     if (f.req && (v === null || v === '')) throw new Error(f.l + ' zorunlu.');
     p[f.k] = v;

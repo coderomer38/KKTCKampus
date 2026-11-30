@@ -67,7 +67,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], places: [], fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -179,7 +179,7 @@ function installCard() {
     <button data-act="hideinstall" class="text-xs underline">Kapat</button></span></section>`;
 }
 
-const CATS = {ulasim:'Ulaşım',resmi_islemler:'Resmî işlemler',hat_banka:'Hat ve banka',barinma:'Barınma',kampus_yasam:'Kampüs yaşamı'};
+const CATS = {saglik:'Sağlık',acil:'Acil durumlar',ulasim:'Ulaşım',resmi_islemler:'Resmî işlemler',hat_banka:'Hat ve banka',barinma:'Barınma',kampus_yasam:'Kampüs yaşamı'};
 const chk = {
   get(id) { try { return JSON.parse(localStorage.getItem('kk_chk_' + id)) || []; } catch { return []; } },
   set(id, v) { try { localStorage.setItem('kk_chk_' + id, JSON.stringify(v)); } catch {} }
@@ -199,6 +199,25 @@ function md(t) {  // küçük Markdown: ## başlık, - madde, **kalın**
   const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   return String(t || '').split('\n').map(l => l.startsWith('## ') ? `<h3 class="font-display font-extrabold text-lg mt-4 mb-1">${inl(l.slice(3))}</h3>`
     : l.startsWith('- ') ? `<p class="pl-4 mb-1">• ${inl(l.slice(2))}</p>` : l.trim() ? `<p class="mb-2">${inl(l)}</p>` : '').join('');
+}
+function mapLink(p) {
+  const u = safeUrl(p.map_url); if (u) return u;
+  if (p.lat != null && p.lng != null) return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.brand, p.name, p.address, 'KKTC'].filter(Boolean).join(' '));
+}
+function placeCard(p) {
+  return `<div class="bg-white rounded-2xl p-4 mb-2"><b>${esc(p.name)}</b><p class="text-sm text-ink/60">${esc(p.address || '')}</p>
+    <div class="flex gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
+    <a href="${esc(mapLink(p))}" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a></div></div>`;
+}
+function placesSection(g) {
+  if (!g.places_type) return '';
+  const s = state.sel;
+  const ps = state.places.filter(p => p.type === g.places_type && (!p.city_id || p.city_id === s.cityId) && (!p.university_id || p.university_id === s.uniId));
+  const brands = [...new Set(ps.map(p => p.brand || 'Diğer'))];
+  return `<h2 class="font-display font-extrabold text-xl mt-6 mb-2">Yakındaki noktalar · ${esc(s.cityName)}</h2>` +
+    (ps.length ? brands.map(b => `<h3 class="font-semibold text-sea mt-3 mb-1">${esc(b)}</h3>` + ps.filter(p => (p.brand || 'Diğer') === b).map(placeCard).join('')).join('')
+      : '<p class="text-sm text-ink/50">Bu şehir için henüz nokta eklenmedi.</p>');
 }
 function guideList() {
   const gs = myGuides();
@@ -221,7 +240,8 @@ function guideDetail(g) {
         return `<button data-act="chk" data-id="${esc(g.id)}" data-item="${esc(x.id)}" class="w-full flex items-center gap-3 text-left py-2">
           <i data-lucide="${on ? 'check-circle-2' : 'circle'}" class="${on ? 'text-sea' : 'text-ink/30'}"></i>
           <span class="${on ? 'line-through text-ink/40' : ''}">${esc(x.text)}</span></button>`; }).join('')}</div></section>` : ''}
-    <div class="leading-relaxed">${md(g.content)}</div>`;
+    <div class="leading-relaxed">${md(g.content)}</div>
+    ${placesSection(g)}`;
 }
 
 function tabContent() {
@@ -295,14 +315,15 @@ document.addEventListener('click', e => {
 // ---------- Başlat ----------
 (async function init() {
   render();
-  const [cities, unis, emergency, guides, deals] = await Promise.all([
+  const [cities, unis, emergency, guides, deals, places] = await Promise.all([
     api('cities', 'select=*&order=display_order'),
     api('universities', 'select=*&order=short_name'),
     api('emergency_and_pharmacies', `select=*&or=(type.eq.emergency,and(type.eq.pharmacy,valid_date.eq.${today()}))`),
     api('guides', 'select=*&order=display_order'),
-    api('sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc')
+    api('sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc'),
+    api('places', 'select=*&order=brand,name')
   ]);
-  Object.assign(state, { cities, unis, emergency, guides, deals, ready: true });
+  Object.assign(state, { cities, unis, emergency, guides, deals, places, ready: true });
   render();
   loadFx().then(() => { state.keep = true; render(); });
 })();
