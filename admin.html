@@ -32,6 +32,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 // ---------- Tablo tanımları ----------
 const REF_C = {k:'city_id', l:'Şehir', t:'ref', ref:'cities', nl:'Tüm KKTC'};
 const REF_U = {k:'university_id', l:'Üniversite', t:'ref', ref:'unis', nl:'Şehirdeki tüm üniversiteler'};
+const PLACE_TYPES = [['operator_store','Operatör bayisi'],['bank','Banka şubesi / ATM'],['government','Resmî kurum'],['health','Hastane / sağlık merkezi'],
+  ['university','Üniversite birimi'],['transport','Ulaşım noktası (terminal, durak)'],['housing','Yurt / emlak'],['shopping','Market / alışveriş'],['other','Diğer']];
 const T = {
   guides: { label:'Rehberler', title:'title', ord:'display_order', sub:r => r.category + (r.is_published ? '' : ' · taslak'), fields:[
     REF_C, REF_U,
@@ -39,7 +41,7 @@ const T = {
     {k:'title', l:'Başlık', req:1}, {k:'summary', l:'Kısa özet'},
     {k:'content', l:'İçerik (## başlık, - madde, **kalın** kullanabilirsin)', t:'area'},
     {k:'checklist_json', l:'Yapılacaklar (her satıra bir adım)', t:'lines'},
-    {k:'places_type', l:'Bu rehberde gösterilecek yerler', t:'sel', nl:'Yok', o:[['operator_store','Operatör bayileri'],['bank','Banka şubeleri'],['other','Diğer']]},
+    {k:'places_type', l:'Bu rehberde gösterilecek yerler', t:'sel', nl:'Yok', o:PLACE_TYPES},
     {k:'display_order', l:'Sıra', t:'num'}, {k:'is_published', l:'Yayında', t:'chk', def:true}]},
   emergency_and_pharmacies: { label:'Eczane ve acil', title:'name', ord:'created_at.desc', sub:r => (r.type === 'pharmacy' ? 'Nöbetçi eczane ' + (r.valid_date || '') : 'Acil') + ' · ' + (r.phone || ''), fields:[
     {k:'type', l:'Tür', t:'sel', req:1, o:[['pharmacy','Nöbetçi eczane'],['emergency','Acil numara']]},
@@ -51,8 +53,8 @@ const T = {
     {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
   places: { label:'Yerler (bayi, şube)', title:'name', ord:'brand', sub:r => (r.brand || '') + ' · ' + (r.address || ''), fields:[
     {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, REF_U,
-    {k:'type', l:'Tür', t:'sel', req:1, o:[['operator_store','Operatör bayisi'],['bank','Banka şubesi'],['other','Diğer']]},
-    {k:'brand', l:'Marka (örn. KKTC Telsim, Kuzey Kıbrıs Turkcell)'}, {k:'name', l:'Yer adı', req:1}, {k:'address', l:'Adres'}, {k:'phone', l:'Telefon'},
+    {k:'type', l:'Tür', t:'sel', req:1, o:PLACE_TYPES},
+    {k:'brand', l:'Marka veya kurum grubu (örn. KKTC Telsim, İçişleri Bakanlığı)'}, {k:'name', l:'Yer adı', req:1}, {k:'address', l:'Adres'}, {k:'phone', l:'Telefon'},
     {k:'map_url', l:'Harita linki (boşsa adresten otomatik oluşur)'}, {k:'lat', l:'Enlem (isteğe bağlı)', t:'dec'}, {k:'lng', l:'Boylam (isteğe bağlı)', t:'dec'}]},
   cities: { label:'Şehirler', title:'name', ord:'display_order', sub:r => r.is_active ? 'aktif' : 'yakında', fields:[
     {k:'name', l:'Ad', req:1}, {k:'slug', l:'Kısa ad (küçük harf, boşluksuz)', req:1}, {k:'display_order', l:'Sıra', t:'num'}, {k:'is_active', l:'Aktif', t:'chk'}]},

@@ -210,13 +210,15 @@ function placeCard(p) {
     <div class="flex gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
     <a href="${esc(mapLink(p))}" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a></div></div>`;
 }
+const PLACE_LABELS = {operator_store:'Operatör bayileri',bank:'Bankalar ve ATM',government:'Resmî kurumlar',health:'Sağlık',university:'Üniversite birimleri',transport:'Ulaşım noktaları',housing:'Yurt ve emlak',shopping:'Market ve alışveriş',other:'Diğer'};
 function placesSection(g) {
   if (!g.places_type) return '';
   const s = state.sel;
   const ps = state.places.filter(p => p.type === g.places_type && (!p.city_id || p.city_id === s.cityId) && (!p.university_id || p.university_id === s.uniId));
-  const brands = [...new Set(ps.map(p => p.brand || 'Diğer'))];
+  const gl = p => p.brand || PLACE_LABELS[p.type] || 'Diğer';
+  const brands = [...new Set(ps.map(gl))];
   return `<h2 class="font-display font-extrabold text-xl mt-6 mb-2">Yakındaki noktalar · ${esc(s.cityName)}</h2>` +
-    (ps.length ? brands.map(b => `<h3 class="font-semibold text-sea mt-3 mb-1">${esc(b)}</h3>` + ps.filter(p => (p.brand || 'Diğer') === b).map(placeCard).join('')).join('')
+    (ps.length ? brands.map(b => `<h3 class="font-semibold text-sea mt-3 mb-1">${esc(b)}</h3>` + ps.filter(p => gl(p) === b).map(placeCard).join('')).join('')
       : '<p class="text-sm text-ink/50">Bu şehir için henüz nokta eklenmedi.</p>');
 }
 function guideList() {
