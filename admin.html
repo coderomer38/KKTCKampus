@@ -27,7 +27,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let S; try { S = JSON.parse(localStorage.getItem('kk_admin')); } catch { S = null; }
 const saveS = v => { S = v; try { v ? localStorage.setItem('kk_admin', JSON.stringify(v)) : localStorage.removeItem('kk_admin'); } catch {} };
 const ST = { table: 'guides', rows: [], cities: [], unis: [], editing: null, msg: '', err: '', denied: false };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString('sv-SE');
+const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd + n).toLocaleDateString('sv-SE'); };
 
 // ---------- Tablo tanımları ----------
 const REF_C = {k:'city_id', l:'Şehir', t:'ref', ref:'cities', nl:'Tüm KKTC'};
@@ -120,9 +121,35 @@ function render() {
     <span class="text-sm text-ink/60">${esc(S.email)} <button class="underline ml-2" data-act="logout">Çıkış</button></span></header>`;
   if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
   a.innerHTML = head + `<nav class="flex flex-wrap gap-2 mb-4">${Object.entries(T).map(([k, v]) =>
-    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}</nav>
+    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="bulk" class="${ST.table === 'bulk' ? 'btn' : 'btn2'}">Toplu eczane</button></nav>
     ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
-    ${ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+    ${ST.table === 'bulk' ? bulkView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+}
+
+// ---------- Toplu eczane girişi ----------
+ST.bulk = { city: '', date: '', days: 1, from: '', text: '' };
+const parseLines = t => t.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+  const p = l.split(/\t|\|/).map(x => x.trim());
+  return { name: p[0], phone: p[1] || null, address: p[2] || null, map_url: /^https?:\/\//i.test(p[3] || '') ? p[3] : null };
+}).filter(r => r.name);
+function readBulk() {
+  if (!$('b_text')) return;
+  Object.assign(ST.bulk, { city: $('b_city').value, date: $('b_date').value, days: parseInt($('b_days').value, 10) || 1, from: $('b_from').value, text: $('b_text').value });
+}
+function bulkView() {
+  const b = ST.bulk; if (!b.date) b.date = today(); if (!b.from) b.from = addDays(today(), -1);
+  return `<div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Toplu nöbetçi eczane girişi</h2>
+    <p class="text-sm text-ink/60 mb-4">Her satıra bir eczane yaz: <b>Ad | Telefon | Adres | Harita linki</b> (telefon, adres ve link boş kalabilir). Excel veya Sheets’ten kopyaladıysan sekmeli de olur.</p>
+    <label class="block text-sm font-semibold mb-1" for="b_city">Şehir *</label>
+    <select id="b_city" class="inp mb-3"><option value="">Seçin</option>${ST.cities.map(c => `<option value="${c.id}" ${b.city === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    <div class="grid grid-cols-2 gap-3 mb-3"><div><label class="block text-sm font-semibold mb-1" for="b_date">Başlangıç tarihi *</label><input id="b_date" type="date" class="inp" value="${esc(b.date)}"></div>
+    <div><label class="block text-sm font-semibold mb-1" for="b_days">Kaç gün aynı liste?</label><input id="b_days" type="number" min="1" max="31" class="inp" value="${b.days}"></div></div>
+    <label class="block text-sm font-semibold mb-1" for="b_text">Eczaneler</label>
+    <textarea id="b_text" rows="8" class="inp mb-3" placeholder="Ertunga Eczanesi | 0533 000 00 00 | Adres | https://maps.app.goo.gl/...">${esc(b.text)}</textarea>
+    <div class="flex flex-wrap gap-2 mb-5"><button class="btn" data-act="bulk-save" type="button">Kaydet</button></div>
+    <div class="border-t border-ink/10 pt-4"><p class="text-sm font-semibold mb-2">Önceki bir günün listesini forma kopyala</p>
+    <div class="flex flex-wrap items-end gap-2"><input id="b_from" type="date" class="inp" style="width:auto" value="${esc(b.from)}"><button class="btn2" data-act="bulk-copy" type="button">Kopyala</button>
+    <button class="btn2 text-red-700" data-act="bulk-clean" type="button">Eski tarihli eczaneleri sil</button></div></div></div>`;
 }
 
 // ---------- Olaylar ----------
@@ -148,11 +175,31 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; return run(load);
+    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'bulk') { ST.err = ''; return render(); } return run(load);
     case 'new': ST.editing = {}; return render();
     case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
     case 'cancel': ST.editing = null; return render();
     case 'logout': saveS(null); ST.err = ''; return render();
+    case 'bulk-save': readBulk(); return run(async () => {
+      const b = ST.bulk; if (!b.city) throw new Error('Şehir seç.'); if (!b.date) throw new Error('Başlangıç tarihi seç.');
+      const items = parseLines(b.text); if (!items.length) throw new Error('Listeye en az bir eczane yaz.');
+      const days = Math.min(Math.max(b.days, 1), 31), end = addDays(b.date, days - 1);
+      const ex = await rest(`emergency_and_pharmacies?select=name,valid_date&type=eq.pharmacy&city_id=eq.${b.city}&valid_date=gte.${b.date}&valid_date=lte.${end}`);
+      const have = new Set(ex.map(x => x.valid_date + '|' + x.name.toLowerCase())), rows = [];
+      for (let i = 0; i < days; i++) { const d = addDays(b.date, i); for (const it of items) if (!have.has(d + '|' + it.name.toLowerCase())) rows.push({ type: 'pharmacy', city_id: b.city, valid_date: d, ...it }); }
+      if (rows.length) await rest('emergency_and_pharmacies', { method: 'POST', body: JSON.stringify(rows) });
+      const skipped = items.length * days - rows.length;
+      ST.msg = rows.length + ' kayıt eklendi (' + b.date + (days > 1 ? ' → ' + end : '') + ')' + (skipped ? ', ' + skipped + ' tanesi zaten vardı' : '') + '.'; b.text = '';
+    });
+    case 'bulk-copy': readBulk(); return run(async () => {
+      const b = ST.bulk; if (!b.city || !b.from) throw new Error('Şehri ve kopyalanacak tarihi seç.');
+      const r = await rest(`emergency_and_pharmacies?select=name,phone,address,map_url&type=eq.pharmacy&city_id=eq.${b.city}&valid_date=eq.${b.from}&order=name`);
+      if (!r.length) throw new Error('O tarihte bu şehirde kayıt yok.');
+      b.text = r.map(x => [x.name, x.phone || '', x.address || '', x.map_url || ''].join(' | ')).join('\n');
+      ST.msg = r.length + ' eczane forma kopyalandı. Düzenleyip yeni tarih için Kaydet’e bas.';
+    });
+    case 'bulk-clean': readBulk(); if (!confirm('Bugünden önceki tarihli nöbetçi eczane kayıtları silinsin mi?')) return;
+      return run(async () => { await rest(`emergency_and_pharmacies?type=eq.pharmacy&valid_date=lt.${today()}`, { method: 'DELETE' }); ST.msg = 'Eski tarihli eczane kayıtları silindi.'; });
     case 'del': if (!confirm('Bu kayıt silinsin mi?')) return;
       return run(async () => { await rest(`${ST.table}?id=eq.${id}`, { method:'DELETE' }); await load(); ST.msg = 'Silindi.'; });
   }
