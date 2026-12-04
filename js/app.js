@@ -68,7 +68,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], places: [], mekFilter: 'all', fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], places: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -131,6 +131,10 @@ function fxCard() {
     <div class="grid grid-cols-3 gap-2">${c('£', 'Sterlin', f.GBP)}${c('€', 'Euro', f.EUR)}${c('$', 'Dolar', f.USD)}</div>
     <p class="text-xs text-ink/40 mt-3">Yaklaşık değerdir, günlük güncellenir. Banka ve döviz bürosu kuru farklı olabilir.</p></section>`;
 }
+function pharmFoot() {
+  const l = safeUrl(C.PHARMACY_LINK);
+  return `<p class="text-xs text-ink/40 mt-3 border-t border-ink/10 pt-2">Liste elle güncellenir, gitmeden önce ara. Resmî liste için Kıbrıs Türk Eczacılar Birliği’nin “KTEB – Pharmacies On Duty” uygulamasına bak.${l ? ` <a href="${esc(l)}" target="_blank" rel="noopener" class="text-sea underline">Resmî liste</a>` : ''}</p>`;
+}
 function pharmacyCard() {
   const s = state.sel, t = today();
   const list = state.emergency.filter(e => e.type === 'pharmacy' && e.valid_date === t && (!e.city_id || e.city_id === s.cityId)).slice(0, 4);
@@ -139,7 +143,7 @@ function pharmacyCard() {
       return `<div class="py-3 border-t border-ink/10 first:border-0"><b>${esc(p.name)}</b><p class="text-sm text-ink/60">${esc(p.address || '')}</p>
         <div class="flex gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
         ${m ? `<a href="${esc(m)}" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Harita</a>` : ''}</div></div>`; }).join('')
-    : `<p class="text-sm text-ink/50">Bugün için henüz liste eklenmedi.</p>`) + `</section>`;
+    : `<p class="text-sm text-ink/50">Bugün için henüz liste eklenmedi.</p>`) + pharmFoot() + `</section>`;
 }
 function myDeals() {
   const s = state.sel;
@@ -235,7 +239,8 @@ function placeCard(p, badge) {
     <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}
     <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
     <a href="${esc(mapLink(p))}" data-track="place:${esc(p.id)}:map" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
-    ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div></div>`;
+    ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div>
+    <div class="text-right mt-1"><button data-act="report" data-ref="${esc('Mekan: ' + p.name)}" class="text-xs text-ink/40 underline">Hata bildir</button></div></div>`;
 }
 const PLACE_LABELS = {operator_store:'Operatör bayileri',bank:'Bankalar ve ATM',government:'Resmî kurumlar',health:'Sağlık',university:'Üniversite birimleri',transport:'Ulaşım noktaları',housing:'Yurt ve emlak',shopping:'Alışveriş ve hediyelik',food:'Yeme-İçme ve kafe',other:'Diğer'};
 function placesSection(g) {
@@ -270,11 +275,63 @@ function guideDetail(g) {
           <i data-lucide="${on ? 'check-circle-2' : 'circle'}" class="${on ? 'text-sea' : 'text-ink/30'}"></i>
           <span class="${on ? 'line-through text-ink/40' : ''}">${esc(x.text)}</span></button>`; }).join('')}</div></section>` : ''}
     <div class="leading-relaxed">${md(g.content)}</div>
-    ${placesSection(g)}`;
+    ${placesSection(g)}
+    <p class="text-xs text-ink/40 mt-6">Bilgilendirme amaçlıdır; kurallar, ücretler ve süreler değişebilir. İşlem öncesi resmî kaynaktan doğrula.</p>
+    <button data-act="report" data-ref="${esc('Rehber: ' + g.title)}" class="text-xs text-sea underline mt-2">Bilgi yanlış mı? Bildir</button>`;
+}
+
+async function sendFeedback() {
+  const v = id => document.getElementById(id).value;
+  const kind = v('fb_kind'), msg = v('fb_msg').trim(), contact = v('fb_contact').trim(), ref = state.fbPrefill ? state.fbPrefill.ref : '';
+  const done = (m, keep) => { state.fbMsg = m; state.fbDraft = keep ? { kind, msg, contact } : null; if (!keep) state.fbPrefill = null; state.keep = true; render(); };
+  if (v('fb_hp')) return done('Teşekkürler, bildirimin bize ulaştı.');          // bot tuzağı
+  if (msg.length < 5) return done('Lütfen biraz daha ayrıntı yaz.', true);
+  if (!LIVE) return done('Şu an örnek veriyle çalışıyor, gönderilemedi.', true);
+  try { if (Date.now() - (+localStorage.getItem('kk_fb') || 0) < 60000) return done('Lütfen bir dakika sonra tekrar dene.', true); } catch {}
+  const key = C.SUPABASE_ANON_KEY.trim();
+  try {
+    const r = await fetch(`${C.SUPABASE_URL.trim().replace(/\/+$/, '')}/rest/v1/feedback`, { method: 'POST',
+      headers: Object.assign({ apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}),
+      body: JSON.stringify({ kind, message: msg.slice(0, 1000), contact: contact.slice(0, 200) || null, page: ref ? ref.slice(0, 200) : null, city_id: state.sel ? state.sel.cityId : null }) });
+    if (!r.ok) throw new Error(r.status);
+    try { localStorage.setItem('kk_fb', String(Date.now())); } catch {}
+    done('Teşekkürler, bildirimin bize ulaştı.');
+  } catch { done('Gönderilemedi, lütfen biraz sonra tekrar dene.', true); }
+}
+function aboutView() {
+  const pre = state.fbPrefill || {}, d = state.fbDraft;
+  const kind = d ? d.kind : (pre.kind || 'diger'), msg = d ? d.msg : '', contact = d ? d.contact : '';
+  const opt = (v, l) => `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`;
+  const p = t => `<p class="mb-3">${t}</p>`;
+  return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
+    <h1 class="font-display font-extrabold text-3xl leading-tight mb-3">Hakkında ve gizlilik</h1>
+    <div class="leading-relaxed text-[15px]">
+      ${p('<b>Kıbrıs Kampüs</b>, KKTC’de okuyan öğrenciler için hazırlanmış bağımsız bir rehberdir. Resmî bir kurum değildir.')}
+      ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Seçtiğin şehir ve üniversite ile kontrol listesi ilerlemen yalnızca bu cihazın tarayıcısında saklanır.')}
+      ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Kayıtta ad, e-posta, telefon veya konum bilgisi bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
+      ${p('<b>Dış servisler.</b> Döviz kuru bir dış servisten alınır. Harita ve iletişim bağlantıları Google Haritalar, WhatsApp, Instagram gibi dış sitelere gider, oradaki gizlilik kuralları o sitelere aittir.')}
+      ${p('<b>Bilgi doğruluğu.</b> Rehberler ve listeler bilgilendirme amaçlıdır. Kurallar, ücretler ve saatler değişebilir. İşlem öncesi resmî kaynaktan doğrula. Yanlış bir şey görürsen aşağıdan bildir.')}
+      ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
+    </div>
+    <h2 class="font-display font-extrabold text-xl mt-5 mb-2">Geri bildirim</h2>
+    <div class="bg-white rounded-2xl p-4">
+      ${state.fbMsg ? `<p class="bg-lemon/60 rounded-lg p-2 text-sm mb-3">${esc(state.fbMsg)}</p>` : ''}
+      ${pre.ref ? `<p class="text-xs text-ink/50 mb-2">Konu: ${esc(pre.ref)}</p>` : ''}
+      <label class="block text-sm font-semibold mb-1" for="fb_kind">Tür</label>
+      <select id="fb_kind" class="w-full border border-ink/20 rounded-xl p-2 mb-3 bg-white">${opt('hata', 'Yanlış bilgi bildir')}${opt('oneri', 'Öneri')}${opt('diger', 'Diğer')}</select>
+      <label class="block text-sm font-semibold mb-1" for="fb_msg">Mesajın</label>
+      <textarea id="fb_msg" rows="5" maxlength="1000" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
+      <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim (isteğe bağlı)</label>
+      <input id="fb_contact" maxlength="200" class="w-full border border-ink/20 rounded-xl p-2 mb-1" value="${esc(contact)}" placeholder="E-posta veya telefon">
+      <p class="text-xs text-ink/40 mb-3">Yazarsan yalnızca sana dönmek için kullanırız.</p>
+      <input id="fb_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <button data-act="fb-send" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold">Gönder</button>
+    </div>`;
 }
 
 function tabContent() {
   const s = state.sel;
+  if (state.tab === 'about') return aboutView();
   if (state.tab === 'home') return `
     <h1 class="font-display font-extrabold text-3xl leading-tight mt-2">Hoş geldin,<br>${esc(s.uniShort)} öğrencisi</h1>
     <p class="text-ink/60 mt-1 mb-5">${esc(s.uniName)} · ${esc(s.cityName)}</p>
@@ -286,6 +343,7 @@ function tabContent() {
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
         <i data-lucide="phone-call" class="text-lemon"></i><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${dealsHome()}
+      <p class="text-center pt-4"><button data-act="tab" data-id="about" class="text-xs text-ink/50 underline">Hakkında, gizlilik ve geri bildirim</button></p>
     </div>`;
   if (state.tab === 'guide') { const g = state.guides.find(x => x.id === state.openGuide); return g ? guideDetail(g) : guideList(); }
   if (state.tab === 'mekan') return mekanView();
@@ -330,9 +388,11 @@ document.addEventListener('click', e => {
       store.set(state.sel); state.onboard = false; state.pickCity = null; state.tab = 'home'; break;
     }
     case 'change': state.onboard = true; state.pickCity = null; state.openGuide = null; break;
-    case 'tab': state.tab = id; state.openGuide = null; break;
+    case 'tab': state.tab = id; state.openGuide = null; if (id === 'about') { state.fbPrefill = null; state.fbMsg = ''; state.fbDraft = null; } break;
     case 'guide': state.openGuide = id; break;
     case 'gback': state.openGuide = null; break;
+    case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
+    case 'fb-send': sendFeedback(); return;
     case 'mekf': state.mekFilter = id; state.keep = true; break;
     case 'install': if (installEvt) { installEvt.prompt(); installEvt = null; } state.keep = true; break;
     case 'hideinstall': try { localStorage.setItem('kk_inst', '1'); } catch {} state.keep = true; break;

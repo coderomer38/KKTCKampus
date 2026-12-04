@@ -123,9 +123,9 @@ function render() {
     <span class="text-sm text-ink/60">${esc(S.email)} <button class="underline ml-2" data-act="logout">Çıkış</button></span></header>`;
   if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
   a.innerHTML = head + `<nav class="flex flex-wrap gap-2 mb-4">${Object.entries(T).map(([k, v]) =>
-    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="bulk" class="${ST.table === 'bulk' ? 'btn' : 'btn2'}">Toplu eczane</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button></nav>
+    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="bulk" class="${ST.table === 'bulk' ? 'btn' : 'btn2'}">Toplu eczane</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button><button data-act="tab" data-id="fb" class="${ST.table === 'fb' ? 'btn' : 'btn2'}">Geri bildirim</button></nav>
     ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
-    ${ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+    ${ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
 }
 
 // ---------- Toplu eczane girişi ----------
@@ -152,6 +152,17 @@ function bulkView() {
     <div class="border-t border-ink/10 pt-4"><p class="text-sm font-semibold mb-2">Önceki bir günün listesini forma kopyala</p>
     <div class="flex flex-wrap items-end gap-2"><input id="b_from" type="date" class="inp" style="width:auto" value="${esc(b.from)}"><button class="btn2" data-act="bulk-copy" type="button">Kopyala</button>
     <button class="btn2 text-red-700" data-act="bulk-clean" type="button">Eski tarihli eczaneleri sil</button></div></div></div>`;
+}
+
+// ---------- Geri bildirimler ----------
+const KINDS = { hata: 'Yanlış bilgi', oneri: 'Öneri', diger: 'Diğer' };
+async function loadFb() { ST.fb = await rest('feedback?select=*&order=created_at.desc&limit=200'); }
+function fbView() {
+  const r = ST.fb || [];
+  return `<div class="mb-5"><h2 class="text-xl mb-3">Geri bildirimler (${r.length})</h2>` + (r.length ? r.map(x => `<div class="bg-white rounded-xl p-4 mb-2">
+    <div class="flex justify-between gap-3 text-xs text-ink/50 mb-1"><span><b>${KINDS[x.kind] || x.kind}</b>${x.page ? ' · ' + esc(x.page) : ''}</span><span>${new Date(x.created_at).toLocaleString('tr-TR')}</span></div>
+    <p class="whitespace-pre-wrap">${esc(x.message)}</p>${x.contact ? `<p class="text-sm text-sea mt-1">İletişim: ${esc(x.contact)}</p>` : ''}
+    <button class="btn2 text-red-700 mt-2" data-act="fb-del" data-id="${x.id}">Sil (işlendi)</button></div>`).join('') : '<p class="text-ink/50">Henüz geri bildirim yok.</p>') + '</div>';
 }
 
 // ---------- Tıklama raporu ----------
@@ -196,11 +207,13 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); return run(load);
+    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
     case 'new': ST.editing = {}; return render();
     case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
     case 'cancel': ST.editing = null; return render();
     case 'logout': saveS(null); ST.err = ''; return render();
+    case 'fb-del': if (!confirm('Bu geri bildirim silinsin mi?')) return;
+      return run(async () => { await rest(`feedback?id=eq.${id}`, { method: 'DELETE' }); await loadFb(); ST.msg = 'Silindi.'; });
     case 'bulk-save': readBulk(); return run(async () => {
       const b = ST.bulk; if (!b.city) throw new Error('Şehir seç.'); if (!b.date) throw new Error('Başlangıç tarihi seç.');
       const items = parseLines(b.text); if (!items.length) throw new Error('Listeye en az bir eczane yaz.');
