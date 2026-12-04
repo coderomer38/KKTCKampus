@@ -34,7 +34,7 @@ const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return 
 const REF_C = {k:'city_id', l:'Şehir', t:'ref', ref:'cities', nl:'Tüm KKTC'};
 const REF_U = {k:'university_id', l:'Üniversite', t:'ref', ref:'unis', nl:'Şehirdeki tüm üniversiteler'};
 const PLACE_TYPES = [['operator_store','Operatör bayisi'],['bank','Banka şubesi / ATM'],['government','Resmî kurum'],['health','Hastane / sağlık merkezi'],
-  ['university','Üniversite birimi'],['transport','Ulaşım noktası (terminal, durak)'],['housing','Yurt / emlak'],['shopping','Market / alışveriş'],['other','Diğer']];
+  ['university','Üniversite birimi'],['transport','Ulaşım noktası (terminal, durak)'],['housing','Yurt / emlak'],['food','Yeme-İçme / Kafe'],['shopping','Alışveriş / Hediyelik'],['other','Diğer']];
 const T = {
   guides: { label:'Rehberler', title:'title', ord:'display_order', sub:r => r.category + (r.is_published ? '' : ' · taslak'), fields:[
     REF_C, REF_U,
@@ -52,11 +52,12 @@ const T = {
     REF_C, REF_U, {k:'business_name', l:'İşletme adı', req:1}, {k:'offer_text', l:'Teklif (örn. Öğrenci kimliğine %15 indirim)', req:1},
     {k:'category', l:'Kategori', t:'sel', req:1, o:[['kafe','Kafe'],['kirtasiye','Kırtasiye'],['berber','Berber'],['yurt','Yurt'],['diger','Diğer']]},
     {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
-  places: { label:'Yerler (bayi, şube)', title:'name', ord:'brand', sub:r => (r.brand || '') + ' · ' + (r.address || ''), fields:[
+  places: { label:'Yerler (bayi, şube)', title:'name', ord:'brand', sub:r => (r.brand || '') + ' · ' + (r.address || '') + (r.is_published === false ? ' · TASLAK' : ''), fields:[
     {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, REF_U,
     {k:'type', l:'Tür', t:'sel', req:1, o:PLACE_TYPES},
-    {k:'brand', l:'Marka veya kurum grubu (örn. KKTC Telsim, İçişleri Bakanlığı)'}, {k:'name', l:'Yer adı', req:1}, {k:'address', l:'Adres'}, {k:'phone', l:'Telefon'},
-    {k:'map_url', l:'Harita linki (boşsa adresten otomatik oluşur)'}, {k:'lat', l:'Enlem (isteğe bağlı)', t:'dec'}, {k:'lng', l:'Boylam (isteğe bağlı)', t:'dec'}]},
+    {k:'brand', l:'Marka veya kurum grubu (örn. KKTC Telsim, İçişleri Bakanlığı)'}, {k:'name', l:'Yer adı', req:1}, {k:'description', l:'Kısa açıklama'}, {k:'address', l:'Adres'}, {k:'phone', l:'Telefon'}, {k:'hours', l:'Çalışma saatleri'},
+    {k:'map_url', l:'Harita linki (boşsa adresten otomatik oluşur)'}, {k:'lat', l:'Enlem (isteğe bağlı)', t:'dec'}, {k:'lng', l:'Boylam (isteğe bağlı)', t:'dec'},
+    {k:'last_checked', l:'Son kontrol tarihi', t:'date'}, {k:'is_published', l:'Yayında', t:'chk', def:true}]},
   cities: { label:'Şehirler', title:'name', ord:'display_order', sub:r => r.is_active ? 'aktif' : 'yakında', fields:[
     {k:'name', l:'Ad', req:1}, {k:'slug', l:'Kısa ad (küçük harf, boşluksuz)', req:1}, {k:'display_order', l:'Sıra', t:'num'}, {k:'is_active', l:'Aktif', t:'chk'}]},
   universities: { label:'Üniversiteler', title:'short_name', ord:'short_name', sub:r => r.name + (r.is_active ? '' : ' · yakında'), fields:[
