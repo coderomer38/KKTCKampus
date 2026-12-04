@@ -46,6 +46,7 @@ const P = {
   'book-open-check':'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   'tag':'<path d="M12 2H2v10l9.29 9.29a2 2 0 0 0 2.82 0l6.18-6.18a2 2 0 0 0 0-2.82z"/><path d="M7 7h.01"/>',
   'siren':'<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21h14a1 1 0 0 0 1-1v-1a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1z"/><path d="M12 2v1M2 12h1M21 12h1M4.9 4.9l.7.7M19.1 4.9l-.7.7"/>',
+  'shopping-bag':'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
   'check-circle-2':'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>','circle':'<circle cx="12" cy="12" r="10"/>'
 };
 P['map-pin'] = '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>';
@@ -98,7 +99,7 @@ function onboardView() {
 
 const TABS = [
   {id:'home', label:'Ana sayfa', icon:'home'}, {id:'guide', label:'Rehber', icon:'book-open-check'},
-  {id:'deals', label:'Fırsatlar', icon:'tag'}, {id:'sos', label:'Acil', icon:'siren'}
+  {id:'mekan', label:'Mekanlar', icon:'shopping-bag'}, {id:'deals', label:'Fırsatlar', icon:'tag'}, {id:'sos', label:'Acil', icon:'siren'}
 ];
 
 function soon(title, text) {
@@ -150,28 +151,38 @@ function dealCard(d) {
     ${d.is_featured ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5">Öne çıkan</span>' : ''}
     <b class="block font-display text-lg mt-1">${esc(d.business_name)}</b><p>${esc(d.offer_text)}</p>
     <div class="flex items-center justify-between mt-2"><span class="text-xs text-ink/50">${DEAL_CATS[d.category] || ''}${d.expires_at ? ' · ' + trDate(d.expires_at) + ' tarihine kadar' : ''}</span>
-    ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="text-sea font-semibold">İletişim</a>` : ''}</div></div>`;
+    ${u ? `<a href="${esc(u)}" data-track="deal:${esc(d.id)}:contact" target="_blank" rel="noopener" class="text-sea font-semibold">İletişim</a>` : ''}</div></div>`;
 }
 function dealsHome() {
   const ds = myDeals().slice(0, 2); if (!ds.length) return '';
   return `<section><div class="flex justify-between items-end mb-2 mt-2"><h2 class="font-display font-extrabold text-xl">Öğrenci fırsatları</h2>
     <button data-act="tab" data-id="deals" class="text-sea font-semibold text-sm">Tümü</button></div>${ds.map(dealCard).join('')}</section>`;
 }
-function mekanlarSection() {
-  const s = state.sel, T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'};
-  const all = state.places.filter(p => T2[p.type] && (!p.city_id || p.city_id === s.cityId) && (!p.university_id || p.university_id === s.uniId));
-  if (!all.length) return '';
-  const f = state.mekFilter, list = f === 'all' ? all : all.filter(p => p.type === f);
+function myPlaces(types) {
+  const s = state.sel;
+  return state.places.filter(p => types.includes(p.type) && (!p.city_id || p.city_id === s.cityId) && (!p.university_id || p.university_id === s.uniId));
+}
+function featuredHome() {
+  const f = myPlaces(['food', 'shopping', 'housing', 'other']).filter(isFeat).sort((a, b) => a._r - b._r).slice(0, 3);
+  if (!f.length) return '';
+  return `<section><div class="flex justify-between items-end mb-2 mt-2"><h2 class="font-display font-extrabold text-xl">Öne çıkan mekânlar</h2>
+    <button data-act="tab" data-id="mekan" class="text-sea font-semibold text-sm">Tümü</button></div>${f.map(p => placeCard(p, PLACE_LABELS[p.type])).join('')}</section>`;
+}
+function mekanView() {
+  const T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'}, all = myPlaces(['food', 'shopping']);
+  const head = `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Öğrenci dostu mekânlar</h1><p class="text-ink/60 mb-4">${esc(state.sel.cityName)} için seçtiğimiz yerler.</p>`;
+  if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.');
+  const f = state.mekFilter, list = (f === 'all' ? all : all.filter(p => p.type === f))
+    .sort((a, b) => (isFeat(b) - isFeat(a)) || (isFeat(a) ? a._r - b._r : a.name.localeCompare(b.name, 'tr')));
   const chip = (id, l) => `<button data-act="mekf" data-id="${id}" class="shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${f === id ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
-  return `<h2 class="font-display font-extrabold text-xl mt-6 mb-2">Öğrenci dostu mekânlar</h2>
-    <div class="flex gap-2 overflow-x-auto pb-2 mb-2">${chip('all', 'Tümü')}${chip('food', T2.food)}${chip('shopping', T2.shopping)}</div>
+  return head + `<div class="flex gap-2 overflow-x-auto pb-2 mb-2">${chip('all', 'Tümü')}${chip('food', T2.food)}${chip('shopping', T2.shopping)}</div>
     ${list.map(p => placeCard(p, T2[p.type])).join('')}
-    <p class="text-xs text-ink/40 mt-2">Çalışma saatleri değişebilir, gitmeden önce ara.</p>`;
+    <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>`;
 }
 function dealsView() {
-  const ds = myDeals(), mk = mekanlarSection();
-  return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Fırsatlar</h1><p class="text-ink/60 mb-4">Öğrenci kimliğinle yararlanabileceğin teklifler ve öğrenci dostu mekânlar.</p>` +
-    (ds.length ? ds.map(dealCard).join('') : mk ? '<p class="text-sm text-ink/50">Şu an aktif indirim yok.</p>' : soon('Henüz fırsat yok', 'Anlaşmalı mekânlar yakında burada olacak.')) + mk;
+  const ds = myDeals();
+  return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Fırsatlar</h1><p class="text-ink/60 mb-4">Öğrenci kimliğinle yararlanabileceğin teklifler.</p>` +
+    (ds.length ? ds.map(dealCard).join('') : soon('Henüz fırsat yok', 'Anlaşmalı mekânlar yakında burada olacak.'));
 }
 
 // ---------- Ana ekrana ekle ----------
@@ -216,13 +227,14 @@ function mapLink(p) {
   if (p.lat != null && p.lng != null) return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.brand, p.name, p.address, 'KKTC'].filter(Boolean).join(' '));
 }
+const isFeat = p => !!(p.is_featured && (!p.featured_until || p.featured_until >= today()));
 function placeCard(p, badge) {
-  return `<div class="bg-white rounded-2xl p-4 mb-2">
-    ${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
-    <b class="block">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
+  return `<div class="bg-white rounded-2xl p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon' : ''}">
+    ${isFeat(p) ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5 mr-1">Öne çıkan</span>' : ''}${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
+    <b class="block mt-1">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
     <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}
-    <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
-    <a href="${esc(mapLink(p))}" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
+    <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
+    <a href="${esc(mapLink(p))}" data-track="place:${esc(p.id)}:map" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
     ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div></div>`;
 }
 const PLACE_LABELS = {operator_store:'Operatör bayileri',bank:'Bankalar ve ATM',government:'Resmî kurumlar',health:'Sağlık',university:'Üniversite birimleri',transport:'Ulaşım noktaları',housing:'Yurt ve emlak',shopping:'Alışveriş ve hediyelik',food:'Yeme-İçme ve kafe',other:'Diğer'};
@@ -270,11 +282,13 @@ function tabContent() {
       ${installCard()}
       ${fxCard()}
       ${pharmacyCard()}
+      ${featuredHome()}
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
         <i data-lucide="phone-call" class="text-lemon"></i><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${dealsHome()}
     </div>`;
   if (state.tab === 'guide') { const g = state.guides.find(x => x.id === state.openGuide); return g ? guideDetail(g) : guideList(); }
+  if (state.tab === 'mekan') return mekanView();
   if (state.tab === 'deals') return dealsView();
   const items = state.emergency.filter(e => e.type === 'emergency' && (!e.city_id || e.city_id === s.cityId));
   return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-4">Acil numaralar</h1>` +
@@ -291,7 +305,7 @@ function shell() {
     ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? 'Canlı veri alınamadı (' + net.failed[0] + '). Örnek veri gösteriliyor.' : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
     <main class="px-5 pb-28">${tabContent()}</main>
-    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-4">
+    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-5">
       ${TABS.map(t => `<button data-act="tab" data-id="${t.id}" class="flex flex-col items-center gap-0.5 pt-2 text-xs font-semibold ${state.tab === t.id ? 'text-sea' : 'text-ink/50'}">
         <i data-lucide="${t.icon}"></i>${t.label}</button>`).join('')}</div></nav>`;
 }
@@ -330,6 +344,15 @@ document.addEventListener('click', e => {
   render();
 });
 
+// ---------- Tıklama sayacı (kişisel veri tutmaz) ----------
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-track]'); if (!a || !LIVE) return;
+  const [t, id, k] = a.dataset.track.split(':'), key = C.SUPABASE_ANON_KEY.trim();
+  fetch(`${C.SUPABASE_URL.trim().replace(/\/+$/, '')}/rest/v1/click_events`, { method: 'POST', keepalive: true,
+    headers: Object.assign({ apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}),
+    body: JSON.stringify({ ref_type: t, ref_id: id, kind: k, city_id: state.sel ? state.sel.cityId : null }) }).catch(() => {});
+});
+
 // ---------- Başlat ----------
 (async function init() {
   render();
@@ -341,6 +364,7 @@ document.addEventListener('click', e => {
     api('sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc'),
     api('places', 'select=*&order=brand,name')
   ]);
+  places.forEach(p => p._r = Math.random());  // öne çıkanlar arasında adil sıralama
   Object.assign(state, { cities, unis, emergency, guides, deals, places, ready: true });
   render();
   loadFx().then(() => { state.keep = true; render(); });
