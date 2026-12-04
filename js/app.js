@@ -240,7 +240,7 @@ function placeCard(p, badge) {
     <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
     <a href="${esc(mapLink(p))}" data-track="place:${esc(p.id)}:map" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
     ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div>
-    <div class="text-right mt-1"><button data-act="report" data-ref="${esc('Mekan: ' + p.name)}" class="text-xs text-ink/40 underline">Hata bildir</button></div></div>`;
+    <div class="text-right mt-1"><button data-act="report" data-ref="${esc('Mekan: ' + p.name)}" class="text-xs text-sea underline">Hata bildir</button></div></div>`;
 }
 const PLACE_LABELS = {operator_store:'Operatör bayileri',bank:'Bankalar ve ATM',government:'Resmî kurumlar',health:'Sağlık',university:'Üniversite birimleri',transport:'Ulaşım noktaları',housing:'Yurt ve emlak',shopping:'Alışveriş ve hediyelik',food:'Yeme-İçme ve kafe',other:'Diğer'};
 function placesSection(g) {
@@ -277,7 +277,7 @@ function guideDetail(g) {
     <div class="leading-relaxed">${md(g.content)}</div>
     ${placesSection(g)}
     <p class="text-xs text-ink/40 mt-6">Bilgilendirme amaçlıdır; kurallar, ücretler ve süreler değişebilir. İşlem öncesi resmî kaynaktan doğrula.</p>
-    <button data-act="report" data-ref="${esc('Rehber: ' + g.title)}" class="text-xs text-sea underline mt-2">Bilgi yanlış mı? Bildir</button>`;
+    <button data-act="report" data-ref="${esc('Rehber: ' + g.title)}" class="${pill} mt-3"><i data-lucide="chevron-right" class="w-4 h-4"></i>Bilgi yanlış mı? Bildir</button>`;
 }
 
 async function sendFeedback() {
@@ -343,7 +343,7 @@ function tabContent() {
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
         <i data-lucide="phone-call" class="text-lemon"></i><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${dealsHome()}
-      <p class="text-center pt-4"><button data-act="tab" data-id="about" class="text-xs text-ink/50 underline">Hakkında, gizlilik ve geri bildirim</button></p>
+      <button data-act="tab" data-id="about" class="w-full bg-white rounded-2xl p-4 text-left flex items-center justify-between mt-2"><span><b>Geri bildirim ve hakkında</b><br><span class="text-sm text-ink/60">Yanlış bilgi mi gördün? Öneri mi var? Gizlilik bilgisi de burada.</span></span><i data-lucide="chevron-right"></i></button>
     </div>`;
   if (state.tab === 'guide') { const g = state.guides.find(x => x.id === state.openGuide); return g ? guideDetail(g) : guideList(); }
   if (state.tab === 'mekan') return mekanView();
