@@ -127,9 +127,9 @@ function render() {
     <span class="text-sm text-ink/60">${esc(S.email)} <button class="underline ml-2" data-act="logout">Çıkış</button></span></header>`;
   if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
   a.innerHTML = head + `<nav class="flex flex-wrap gap-2 mb-4">${Object.entries(T).map(([k, v]) =>
-    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="dirbulk" class="${ST.table === 'dirbulk' ? 'btn' : 'btn2'}">Eczane toplu ekle</button><button data-act="tab" data-id="duty" class="${ST.table === 'duty' ? 'btn' : 'btn2'}">Nöbet takvimi</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button><button data-act="tab" data-id="fb" class="${ST.table === 'fb' ? 'btn' : 'btn2'}">Geri bildirim</button></nav>
+    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="dirbulk" class="${ST.table === 'dirbulk' ? 'btn' : 'btn2'}">Eczane toplu ekle</button><button data-act="tab" data-id="duty" class="${ST.table === 'duty' ? 'btn' : 'btn2'}">Nöbet takvimi</button><button data-act="tab" data-id="dutybulk" class="${ST.table === 'dutybulk' ? 'btn' : 'btn2'}">Nöbet toplu giriş</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button><button data-act="tab" data-id="fb" class="${ST.table === 'fb' ? 'btn' : 'btn2'}">Geri bildirim</button></nav>
     ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
-    ${ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+    ${ST.table === 'dutybulk' ? nbView() : ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
 }
 
 // ---------- Toplu eczane girişi ----------
@@ -200,6 +200,73 @@ function dutyView() {
     : '<p class="text-ink/50 py-4">Bu şehirde eczane listesi boş. Önce <b>Eczane toplu ekle</b> sekmesinden eczaneleri gir.</p>'}</div>`;
 }
 
+// ---------- Nöbet toplu giriş (KTEB listesi yapıştır) ----------
+ST.nb = { city: '', year: new Date().getFullYear(), text: '', replace: true, result: null };
+const fold = s => String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u');
+const trNorm = s => fold(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(eczanesi|eczane|ecz|eczaci|eczacisi)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const MONTHS = { ocak: 1, subat: 2, mart: 3, nisan: 4, mayis: 5, haziran: 6, temmuz: 7, agustos: 8, eylul: 9, ekim: 10, kasim: 11, aralik: 12 };
+const pad2 = n => String(n).padStart(2, '0');
+function lineDate(line, year) {
+  const t = fold(line).trim(); let m;
+  if ((m = t.match(/^(\d{1,2})\s+(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)\b/))) return `${year}-${pad2(MONTHS[m[2]])}-${pad2(+m[1])}`;
+  if ((m = t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/))) return `${m[3]}-${pad2(+m[2])}-${pad2(+m[1])}`;
+  if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0];
+  return null;
+}
+function matchPharm(q, dir) {
+  if (!q) return {};
+  let m = dir.filter(d => d.n === q); if (m.length === 1) return { id: m[0].id, name: m[0].name }; if (m.length > 1) return { amb: m };
+  m = dir.filter(d => d.n && (d.n.includes(q) || q.includes(d.n))); if (m.length === 1) return { id: m[0].id, name: m[0].name }; if (m.length > 1) return { amb: m };
+  return {};
+}
+async function fetchDir(city) {
+  return (await rest(`pharmacy_directory?select=id,name&city_id=eq.${city}`)).map(d => ({ id: d.id, name: d.name, n: trNorm(d.name) }));
+}
+function analyzeNb(text, year, dir) {
+  const blocks = []; let cur = null;
+  text.split('\n').forEach(l => { const line = l.trim(); if (!line) return; const d = lineDate(line, year); if (d) { cur = { date: d, text: line }; blocks.push(cur); } else if (cur) cur.text += ' ' + line; });
+  const rows = [], seen = new Set(), unmatched = {}, amb = [], byLen = [...dir].sort((a, b) => b.n.length - a.n.length);
+  blocks.forEach(b => {
+    const cells = b.text.split(/\t|\|/).map(x => x.trim()).filter(Boolean);
+    let r = {}, name = '';
+    if (cells.length >= 2) {
+      name = cells.slice(1).find(x => fold(x).includes('ecza')) || cells[2] || cells[1];
+      r = matchPharm(trNorm(name), dir);
+    } else {
+      const f = ' ' + trNorm(b.text) + ' ', hit = byLen.find(d => d.n && f.includes(' ' + d.n + ' '));
+      if (hit) r = { id: hit.id, name: hit.name }; else name = b.text.slice(0, 60);
+    }
+    if (r.id) { const k = r.id + '|' + b.date; if (!seen.has(k)) { seen.add(k); rows.push({ pharmacy_id: r.id, duty_date: b.date }); } }
+    else if (r.amb) amb.push({ date: b.date, name, options: r.amb });
+    else { const u = unmatched[name] || (unmatched[name] = { count: 0, address: cells.length >= 5 ? cells[3] : null, phone: cells.length >= 5 ? cells[4] : null }); u.count++; }
+  });
+  const dates = rows.map(x => x.duty_date).sort(), minDate = dates[0] || '', maxDate = dates[dates.length - 1] || '', have = new Set(dates), gaps = [];
+  for (let d = minDate, i = 0; d && d <= maxDate && i < 400; d = addDays(d, 1), i++) if (!have.has(d)) gaps.push(d);
+  return { rows, unmatched, amb, blocks: blocks.length, minDate, maxDate, gaps };
+}
+function readNb() {
+  if (!$('n_text')) return;
+  Object.assign(ST.nb, { city: $('n_city').value, year: parseInt($('n_year').value, 10) || new Date().getFullYear(), text: $('n_text').value, replace: $('n_rep').checked });
+}
+function nbView() {
+  const n = ST.nb, r = n.result, um = r ? Object.entries(r.unmatched) : [];
+  return `<div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Nöbet takvimini toplu gir</h2>
+    <p class="text-sm text-ink/60 mb-4">KTEB’in resmî nöbetçi listesinde (<b>kteb.org/lists/dplist</b>) şehri ve <b>Aylık rapor</b>’u seç. Tablonun satırlarını (Nöbet günü, Saat, Eczane adı, Adres, Telefon) kopyalayıp aşağı yapıştır. Her satırda <b>tarih ve eczane adı</b> olması yeterli. Önce <b>Önizle</b>, sonra <b>Kaydet</b>.</p>
+    <div class="grid grid-cols-2 gap-3 mb-3"><div><label class="block text-sm font-semibold mb-1" for="n_city">Şehir *</label>
+    <select id="n_city" class="inp"><option value="">Seçin</option>${ST.cities.map(c => `<option value="${c.id}" ${n.city === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div><label class="block text-sm font-semibold mb-1" for="n_year">Yıl</label><input id="n_year" type="number" class="inp" value="${n.year}"></div></div>
+    <label class="block text-sm font-semibold mb-1" for="n_text">KTEB listesi</label>
+    <textarea id="n_text" rows="10" class="inp mb-3" placeholder="01 Aralık [Salı]	08:00 - 00:00	DİMAY KAĞCAN ECZANESİ	adres	(0392) 223 86 75">${esc(n.text)}</textarea>
+    <label class="flex items-center gap-2 mb-3 text-sm"><input type="checkbox" id="n_rep" ${n.replace ? 'checked' : ''}> Bu şehirde, listedeki tarihlerde daha önce girilmiş nöbetleri silip bu listeyle değiştir</label>
+    <button class="btn" data-act="nobet-preview" type="button">Önizle</button>
+    ${r ? `<div class="border-t border-ink/10 mt-4 pt-4"><p><b>${r.blocks}</b> satır okundu, <b class="text-sea">${r.rows.length}</b> nöbet kaydı eşleşti${r.minDate ? ' (' + r.minDate + ' → ' + r.maxDate + ')' : ''}.</p>
+      ${r.gaps.length ? `<p class="text-sm text-red-700 mt-1">Hiç eşleşme olmayan günler: ${esc(r.gaps.slice(0, 10).join(', '))}${r.gaps.length > 10 ? '…' : ''}</p>` : ''}
+      ${um.length ? `<p class="font-semibold mt-3">Eşleşmeyen ${um.length} eczane</p><ul class="text-sm mb-2">${um.map(([k, v]) => `<li>• ${esc(k)} <span class="text-ink/50">(${v.count} gün)</span></li>`).join('')}</ul>
+        <p class="text-xs text-ink/60 mb-2">Bunları listeye eklemek için düğmeyi kullan (adres ve telefon KTEB satırından alınır) ya da yazımı düzeltip tekrar önizle.</p>` : ''}
+      ${r.amb.length ? `<p class="font-semibold mt-3">Birden fazla eczaneyle eşleşen ${r.amb.length} satır</p><ul class="text-sm mb-2">${r.amb.slice(0, 10).map(a => `<li>• ${esc(a.date)} · ${esc(a.name)} → ${a.options.map(o => esc(o.name)).join(' / ')}</li>`).join('')}</ul>` : ''}
+      <div class="flex flex-wrap gap-2 mt-3">${r.rows.length ? '<button class="btn" data-act="nobet-save" type="button">Kaydet</button>' : ''}${um.length ? '<button class="btn2" data-act="nobet-addmissing" type="button">Eşleşmeyenleri eczane listesine ekle</button>' : ''}</div></div>` : ''}</div>`;
+}
+
 // ---------- Geri bildirimler ----------
 const KINDS = { hata: 'Yanlış bilgi', oneri: 'Öneri', diger: 'Diğer' };
 async function loadFb() { ST.fb = await rest('feedback?select=*&order=created_at.desc&limit=200'); }
@@ -253,7 +320,7 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'dirbulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
+    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
     case 'new': ST.editing = {}; return render();
     case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
     case 'cancel': ST.editing = null; return render();
@@ -283,6 +350,24 @@ document.addEventListener('click', e => {
         if (d.sel.length) await rest('pharmacy_duty', { method: 'POST', body: JSON.stringify(d.sel.map(id => ({ pharmacy_id: id, duty_date: dt }))) });
       }
       ST.msg = d.sel.length + ' nöbetçi eczane, ' + days + ' gün için kaydedildi (' + d.date + (days > 1 ? ' → ' + addDays(d.date, days - 1) : '') + ').';
+    });
+    case 'nobet-preview': readNb(); return run(async () => {
+      const n = ST.nb; if (!n.city) throw new Error('Şehir seç.'); if (!n.text.trim()) throw new Error('KTEB listesini yapıştır.');
+      n.result = analyzeNb(n.text, n.year, await fetchDir(n.city)); ST.msg = '';
+    });
+    case 'nobet-addmissing': readNb(); return run(async () => {
+      const n = ST.nb, miss = n.result ? Object.entries(n.result.unmatched) : []; if (!miss.length) throw new Error('Eklenecek eczane yok.');
+      await rest('pharmacy_directory', { method: 'POST', body: JSON.stringify(miss.map(([name, v]) => ({ city_id: n.city, name, phone: v.phone, address: v.address, map_url: null }))) });
+      n.result = analyzeNb(n.text, n.year, await fetchDir(n.city)); ST.msg = miss.length + ' eczane listeye eklendi. Önizleme güncellendi, kontrol edip Kaydet’e bas.';
+    });
+    case 'nobet-save': readNb(); return run(async () => {
+      const n = ST.nb, r = n.result; if (!r || !r.rows.length) throw new Error('Önce Önizle’ye bas.');
+      if (n.replace) {
+        const ids = (await fetchDir(n.city)).map(d => d.id);
+        for (let i = 0; i < ids.length; i += 60) await rest(`pharmacy_duty?duty_date=gte.${r.minDate}&duty_date=lte.${r.maxDate}&pharmacy_id=in.(${ids.slice(i, i + 60).join(',')})`, { method: 'DELETE' });
+      }
+      for (let i = 0; i < r.rows.length; i += 500) await rest('pharmacy_duty?on_conflict=pharmacy_id,duty_date', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(r.rows.slice(i, i + 500)) });
+      ST.msg = r.rows.length + ' nöbet kaydı kaydedildi (' + r.minDate + ' → ' + r.maxDate + ').'; n.result = null; n.text = '';
     });
     case 'fb-del': if (!confirm('Bu geri bildirim silinsin mi?')) return;
       return run(async () => { await rest(`feedback?id=eq.${id}`, { method: 'DELETE' }); await loadFb(); ST.msg = 'Silindi.'; });
