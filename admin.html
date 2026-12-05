@@ -52,6 +52,9 @@ const T = {
     REF_C, REF_U, {k:'business_name', l:'İşletme adı', req:1}, {k:'offer_text', l:'Teklif (örn. Öğrenci kimliğine %15 indirim)', req:1},
     {k:'category', l:'Kategori', t:'sel', req:1, o:[['kafe','Kafe'],['kirtasiye','Kırtasiye'],['berber','Berber'],['yurt','Yurt'],['diger','Diğer']]},
     {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
+  pharmacy_directory: { label:'Eczane listesi', title:'name', ord:'name', sub:r => (r.phone || '') + ' · ' + (r.address || '') + (r.is_active === false ? ' · pasif' : ''), fields:[
+    {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, {k:'name', l:'Eczane adı', req:1}, {k:'phone', l:'Telefon'}, {k:'address', l:'Adres'},
+    {k:'map_url', l:'Harita linki (boşsa adresten otomatik oluşur)'}, {k:'is_active', l:'Aktif (pasifse uygulamada görünmez)', t:'chk', def:true}]},
   places: { label:'Yerler (bayi, şube)', title:'name', ord:'brand', sub:r => (r.brand || '') + ' · ' + (r.address || '') + (r.is_featured ? ' · ÖNE ÇIKAN' : '') + (r.is_published === false ? ' · TASLAK' : ''), fields:[
     {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, REF_U,
     {k:'type', l:'Tür', t:'sel', req:1, o:PLACE_TYPES},
@@ -124,9 +127,9 @@ function render() {
     <span class="text-sm text-ink/60">${esc(S.email)} <button class="underline ml-2" data-act="logout">Çıkış</button></span></header>`;
   if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
   a.innerHTML = head + `<nav class="flex flex-wrap gap-2 mb-4">${Object.entries(T).map(([k, v]) =>
-    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="bulk" class="${ST.table === 'bulk' ? 'btn' : 'btn2'}">Toplu eczane</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button><button data-act="tab" data-id="fb" class="${ST.table === 'fb' ? 'btn' : 'btn2'}">Geri bildirim</button></nav>
+    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="dirbulk" class="${ST.table === 'dirbulk' ? 'btn' : 'btn2'}">Eczane toplu ekle</button><button data-act="tab" data-id="duty" class="${ST.table === 'duty' ? 'btn' : 'btn2'}">Nöbet takvimi</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button><button data-act="tab" data-id="fb" class="${ST.table === 'fb' ? 'btn' : 'btn2'}">Geri bildirim</button></nav>
     ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
-    ${ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+    ${ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
 }
 
 // ---------- Toplu eczane girişi ----------
@@ -153,6 +156,48 @@ function bulkView() {
     <div class="border-t border-ink/10 pt-4"><p class="text-sm font-semibold mb-2">Önceki bir günün listesini forma kopyala</p>
     <div class="flex flex-wrap items-end gap-2"><input id="b_from" type="date" class="inp" style="width:auto" value="${esc(b.from)}"><button class="btn2" data-act="bulk-copy" type="button">Kopyala</button>
     <button class="btn2 text-red-700" data-act="bulk-clean" type="button">Eski tarihli eczaneleri sil</button></div></div></div>`;
+}
+
+// ---------- Eczane toplu ekleme ve nöbet takvimi ----------
+function dirBulkView() {
+  const b = ST.bulk;
+  return `<div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Eczane listesine toplu ekle</h2>
+    <p class="text-sm text-ink/60 mb-4">Bir şehrin eczanelerini <b>bir kez</b> gir. Her satıra bir eczane: <b>Ad | Telefon | Adres | Harita linki</b> (son üçü boş olabilir). Aynı şehirde aynı adlı eczane tekrar eklenmez. Bilgileri resmî listeden veya haritadan doğrulayarak gir.</p>
+    <label class="block text-sm font-semibold mb-1" for="b_city">Şehir *</label>
+    <select id="b_city" class="inp mb-3"><option value="">Seçin</option>${ST.cities.map(c => `<option value="${c.id}" ${b.city === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    <label class="block text-sm font-semibold mb-1" for="b_text">Eczaneler</label>
+    <textarea id="b_text" rows="10" class="inp mb-3" placeholder="Ertunga Eczanesi | 0533 000 00 00 | Adres | https://maps.app.goo.gl/...">${esc(b.text)}</textarea>
+    <button class="btn" data-act="dir-save" type="button">Listeye ekle</button></div>`;
+}
+ST.duty = { city: '', date: '', days: 1, pharms: [], sel: [] };
+async function loadDuty() {
+  const d = ST.duty; if (!d.date) d.date = today();
+  if (!d.city) { const g = ST.cities.find(c => c.name === 'Gazimağusa'); if (g) d.city = g.id; }
+  if (!d.city) { d.pharms = []; d.sel = []; return; }
+  d.pharms = await rest(`pharmacy_directory?select=id,name,phone,address,is_active&city_id=eq.${d.city}&order=name`);
+  const r = await rest(`pharmacy_duty?select=pharmacy_id&duty_date=eq.${d.date}`), ids = new Set(d.pharms.map(p => p.id));
+  d.sel = r.map(x => x.pharmacy_id).filter(id => ids.has(id));
+}
+function readDuty() {
+  if (!$('d_date')) return;
+  ST.duty.sel = [...document.querySelectorAll('[data-duty]:checked')].map(x => x.dataset.duty);
+  ST.duty.days = parseInt($('d_days').value, 10) || 1;
+}
+function dutyView() {
+  const d = ST.duty; if (!d.date) d.date = today();
+  const wd = new Date(d.date + 'T00:00:00').toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Nöbet takvimi</h2>
+    <p class="text-sm text-ink/60 mb-4">Şehri ve tarihi seç, o gün nöbetçi olan eczanelere tik at, <b>Kaydet</b>’e bas. Eczane listede yoksa önce <b>Eczane listesi</b> veya <b>Eczane toplu ekle</b> sekmesinden bir kez ekle.</p>
+    <div class="grid grid-cols-2 gap-3 mb-2"><div><label class="block text-sm font-semibold mb-1" for="d_city">Şehir</label>
+    <select id="d_city" class="inp"><option value="">Seçin</option>${ST.cities.map(c => `<option value="${c.id}" ${d.city === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div><label class="block text-sm font-semibold mb-1" for="d_date">Tarih</label><input id="d_date" type="date" class="inp" value="${esc(d.date)}"></div></div>
+    <div class="flex items-center gap-2 mb-3"><button class="btn2" data-act="duty-prev" type="button">‹ Önceki gün</button><b class="flex-1 text-center">${esc(wd)}</b><button class="btn2" data-act="duty-next" type="button">Sonraki gün ›</button></div>
+    ${d.pharms.length ? `<input id="d_q" class="inp mb-2" placeholder="Eczane ara…" autocomplete="off">
+    <div class="max-h-96 overflow-y-auto border border-ink/10 rounded-xl p-2 mb-3">${d.pharms.map(p => `<label class="flex items-center gap-3 py-1.5 px-1 rounded hover:bg-foam" data-pname="${esc(p.name.toLowerCase())}">
+      <input type="checkbox" data-duty="${p.id}" ${d.sel.includes(p.id) ? 'checked' : ''}><span class="flex-1"><b>${esc(p.name)}</b>${p.is_active === false ? ' <span class="text-xs text-red-700">(pasif)</span>' : ''}<br><span class="text-xs text-ink/50">${esc(p.phone || '')} ${esc(p.address || '')}</span></span></label>`).join('')}</div>
+    <div class="flex flex-wrap items-end gap-3"><div><label class="block text-xs font-semibold mb-1" for="d_days">Kaç gün aynı liste?</label><input id="d_days" type="number" min="1" max="31" class="inp" style="width:6rem" value="${d.days}"></div>
+    <button class="btn" data-act="duty-save" type="button">Kaydet</button><button class="btn2" data-act="duty-copy" type="button">Önceki günün listesini işaretle</button></div>`
+    : '<p class="text-ink/50 py-4">Bu şehirde eczane listesi boş. Önce <b>Eczane toplu ekle</b> sekmesinden eczaneleri gir.</p>'}</div>`;
 }
 
 // ---------- Geri bildirimler ----------
@@ -208,11 +253,37 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
+    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'dirbulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
     case 'new': ST.editing = {}; return render();
     case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
     case 'cancel': ST.editing = null; return render();
     case 'logout': saveS(null); ST.err = ''; return render();
+    case 'dir-save': ST.bulk.city = $('b_city').value; ST.bulk.text = $('b_text').value; return run(async () => {
+      const b = ST.bulk; if (!b.city) throw new Error('Şehir seç.');
+      const items = parseLines(b.text); if (!items.length) throw new Error('Listeye en az bir eczane yaz.');
+      const ex = await rest(`pharmacy_directory?select=name&city_id=eq.${b.city}`), have = new Set(ex.map(x => x.name.toLowerCase()));
+      const rows = items.filter(it => { const k = it.name.toLowerCase(); if (have.has(k)) return false; have.add(k); return true; }).map(it => ({ city_id: b.city, ...it }));
+      if (rows.length) await rest('pharmacy_directory', { method: 'POST', body: JSON.stringify(rows) });
+      ST.msg = rows.length + ' eczane eklendi' + (items.length - rows.length ? ', ' + (items.length - rows.length) + ' tanesi zaten vardı' : '') + '.'; b.text = '';
+    });
+    case 'duty-prev': case 'duty-next': readDuty(); ST.duty.date = addDays(ST.duty.date, b.dataset.act === 'duty-next' ? 1 : -1); return run(loadDuty);
+    case 'duty-copy': readDuty(); return run(async () => {
+      const d = ST.duty; if (!d.city) throw new Error('Şehir seç.');
+      const r = await rest(`pharmacy_duty?select=pharmacy_id&duty_date=eq.${addDays(d.date, -1)}`), ids = new Set(d.pharms.map(p => p.id));
+      d.sel = r.map(x => x.pharmacy_id).filter(id => ids.has(id)); if (!d.sel.length) throw new Error('Önceki gün için kayıt yok.');
+      ST.msg = 'Önceki günün listesi işaretlendi. Gerekirse düzenle, sonra Kaydet’e bas.';
+    });
+    case 'duty-save': readDuty(); return run(async () => {
+      const d = ST.duty; if (!d.city) throw new Error('Şehir seç.');
+      const ids = d.pharms.map(p => p.id); if (!ids.length) throw new Error('Önce eczane listesine eczane ekle.');
+      const days = Math.min(Math.max(d.days, 1), 31);
+      for (let i = 0; i < days; i++) {
+        const dt = addDays(d.date, i);
+        await rest(`pharmacy_duty?duty_date=eq.${dt}&pharmacy_id=in.(${ids.join(',')})`, { method: 'DELETE' });
+        if (d.sel.length) await rest('pharmacy_duty', { method: 'POST', body: JSON.stringify(d.sel.map(id => ({ pharmacy_id: id, duty_date: dt }))) });
+      }
+      ST.msg = d.sel.length + ' nöbetçi eczane, ' + days + ' gün için kaydedildi (' + d.date + (days > 1 ? ' → ' + addDays(d.date, days - 1) : '') + ').';
+    });
     case 'fb-del': if (!confirm('Bu geri bildirim silinsin mi?')) return;
       return run(async () => { await rest(`feedback?id=eq.${id}`, { method: 'DELETE' }); await loadFb(); ST.msg = 'Silindi.'; });
     case 'bulk-save': readBulk(); return run(async () => {
@@ -247,6 +318,14 @@ document.addEventListener('submit', e => {
     await rest(id ? `${ST.table}?id=eq.${id}` : ST.table, { method:id ? 'PATCH' : 'POST', body });
     ST.editing = null; await load(); ST.msg = 'Kaydedildi.';
   });
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id !== 'd_q') return; const q = e.target.value.toLowerCase();
+  document.querySelectorAll('[data-pname]').forEach(el => { el.style.display = el.dataset.pname.includes(q) ? '' : 'none'; });
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'd_city' || e.target.id === 'd_date') { ST.duty.city = $('d_city').value; ST.duty.date = $('d_date').value || today(); run(loadDuty); }
 });
 
 async function boot() {

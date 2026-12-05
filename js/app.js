@@ -68,7 +68,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], places: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -137,7 +137,7 @@ function pharmFoot() {
 }
 function pharmacyCard() {
   const s = state.sel, t = today();
-  const list = state.emergency.filter(e => e.type === 'pharmacy' && e.valid_date === t && (!e.city_id || e.city_id === s.cityId)).slice(0, 4);
+  const list = state.duty.map(x => x.pharmacy).filter(p => p && (!p.city_id || p.city_id === s.cityId)).sort((a, b) => a.name.localeCompare(b.name, 'tr')).slice(0, 6);
   return `<section class="bg-white rounded-2xl p-4"><div class="flex items-center gap-2 mb-2"><i data-lucide="pill" class="text-sea"></i><b>Nöbetçi eczane · bugün</b></div>` +
     (list.length ? list.map(p => { const m = safeUrl(p.map_url);
       return `<div class="py-3 border-t border-ink/10 first:border-0"><b>${esc(p.name)}</b><p class="text-sm text-ink/60">${esc(p.address || '')}</p>
@@ -416,16 +416,17 @@ document.addEventListener('click', e => {
 // ---------- Başlat ----------
 (async function init() {
   render();
-  const [cities, unis, emergency, guides, deals, places] = await Promise.all([
+  const [cities, unis, emergency, guides, deals, places, duty] = await Promise.all([
     api('cities', 'select=*&order=display_order'),
     api('universities', 'select=*&order=short_name'),
-    api('emergency_and_pharmacies', `select=*&or=(type.eq.emergency,and(type.eq.pharmacy,valid_date.eq.${today()}))`),
+    api('emergency_and_pharmacies', 'select=*&type=eq.emergency'),
     api('guides', 'select=*&order=display_order'),
     api('sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc'),
-    api('places', 'select=*&order=brand,name')
+    api('places', 'select=*&order=brand,name'),
+    api('pharmacy_duty', `select=duty_date,pharmacy:pharmacy_directory(id,city_id,name,phone,address,map_url)&duty_date=eq.${today()}`)
   ]);
   places.forEach(p => p._r = Math.random());  // öne çıkanlar arasında adil sıralama
-  Object.assign(state, { cities, unis, emergency, guides, deals, places, ready: true });
+  Object.assign(state, { cities, unis, emergency, guides, deals, places, duty, ready: true });
   render();
   loadFx().then(() => { state.keep = true; render(); });
 })();
