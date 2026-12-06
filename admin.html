@@ -213,14 +213,19 @@ function lineDate(line, year) {
   if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0];
   return null;
 }
+const primaryOf = name => String(name || '').split(/\s[—–-]\s/)[0].replace(/\([^)]*\)/g, '');
 function matchPharm(q, dir) {
   if (!q) return {};
-  let m = dir.filter(d => d.n === q); if (m.length === 1) return { id: m[0].id, name: m[0].name }; if (m.length > 1) return { amb: m };
-  m = dir.filter(d => d.n && (d.n.includes(q) || q.includes(d.n))); if (m.length === 1) return { id: m[0].id, name: m[0].name }; if (m.length > 1) return { amb: m };
+  const tiers = [d => d.p === q, d => d.n === q, d => d.p && (d.p.includes(q) || q.includes(d.p)), d => d.n && (d.n.includes(q) || q.includes(d.n))];
+  for (const t of tiers) {
+    const m = dir.filter(t);
+    if (m.length === 1) return { id: m[0].id, name: m[0].name };
+    if (m.length > 1) return { amb: m };
+  }
   return {};
 }
 async function fetchDirAll() {
-  return (await rest('pharmacy_directory?select=id,name,city_id&limit=2000')).map(d => ({ id: d.id, name: d.name, city_id: d.city_id, n: trNorm(d.name) }));
+  return (await rest('pharmacy_directory?select=id,name,city_id&limit=2000')).map(d => ({ id: d.id, name: d.name, city_id: d.city_id, n: trNorm(d.name), p: trNorm(primaryOf(d.name)) }));
 }
 async function fetchDir(city) { return (await fetchDirAll()).filter(d => d.city_id === city); }
 function nbName(b) {  // tek satırlık biçimden (boşlukla ayrılmış) eczane adı, adres ve telefonu ayıkla
@@ -244,7 +249,7 @@ function analyzeNb(text, year, dir, dirAll) {
       const info = nbName(b);
       if (info) { name = info.name; address = info.address; phone = info.phone; r = matchPharm(trNorm(name), dir); }
       if (!r.id && !r.amb) {
-        const f = ' ' + trNorm(b.text) + ' ', hit = byLen.find(d => d.n && f.includes(' ' + d.n + ' '));
+        const f = ' ' + trNorm(b.text) + ' ', hit = byLen.find(d => d.p && f.includes(' ' + d.p + ' ')) || byLen.find(d => d.n && f.includes(' ' + d.n + ' '));
         if (hit) r = { id: hit.id, name: hit.name }; else if (!name) name = b.text.slice(0, 60);
       }
     }
