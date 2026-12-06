@@ -219,52 +219,73 @@ function matchPharm(q, dir) {
   m = dir.filter(d => d.n && (d.n.includes(q) || q.includes(d.n))); if (m.length === 1) return { id: m[0].id, name: m[0].name }; if (m.length > 1) return { amb: m };
   return {};
 }
-async function fetchDir(city) {
-  return (await rest(`pharmacy_directory?select=id,name&city_id=eq.${city}`)).map(d => ({ id: d.id, name: d.name, n: trNorm(d.name) }));
+async function fetchDirAll() {
+  return (await rest('pharmacy_directory?select=id,name,city_id&limit=2000')).map(d => ({ id: d.id, name: d.name, city_id: d.city_id, n: trNorm(d.name) }));
 }
-function analyzeNb(text, year, dir) {
+async function fetchDir(city) { return (await fetchDirAll()).filter(d => d.city_id === city); }
+function nbName(b) {  // tek satırlık biçimden (boşlukla ayrılmış) eczane adı, adres ve telefonu ayıkla
+  const f = fold(b.text), m = f.match(/\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s+(.+?\b(?:eczanesi|eczane|ecz)\b)/);
+  if (!m || f.length !== b.text.length) return null;
+  const st = m.index + m[0].length - m[1].length, en = st + m[1].length, rest = b.text.slice(en).trim(), ph = rest.match(/(\(0\d{3}\)\s*\d[\d\s]*)$/);
+  return { name: b.text.slice(st, en).trim(), phone: ph ? ph[1].trim() : null, address: (ph ? rest.slice(0, rest.length - ph[1].length) : rest).trim() || null };
+}
+function analyzeNb(text, year, dir, dirAll) {
   const blocks = []; let cur = null;
   text.split('\n').forEach(l => { const line = l.trim(); if (!line) return; const d = lineDate(line, year); if (d) { cur = { date: d, text: line }; blocks.push(cur); } else if (cur) cur.text += ' ' + line; });
   const rows = [], seen = new Set(), unmatched = {}, amb = [], byLen = [...dir].sort((a, b) => b.n.length - a.n.length);
   blocks.forEach(b => {
     const cells = b.text.split(/\t|\|/).map(x => x.trim()).filter(Boolean);
-    let r = {}, name = '';
+    let r = {}, name = '', address = null, phone = null;
     if (cells.length >= 2) {
       name = cells.slice(1).find(x => fold(x).includes('ecza')) || cells[2] || cells[1];
+      if (cells.length >= 5) { address = cells[3]; phone = cells[4]; }
       r = matchPharm(trNorm(name), dir);
     } else {
-      const f = ' ' + trNorm(b.text) + ' ', hit = byLen.find(d => d.n && f.includes(' ' + d.n + ' '));
-      if (hit) r = { id: hit.id, name: hit.name }; else name = b.text.slice(0, 60);
+      const info = nbName(b);
+      if (info) { name = info.name; address = info.address; phone = info.phone; r = matchPharm(trNorm(name), dir); }
+      if (!r.id && !r.amb) {
+        const f = ' ' + trNorm(b.text) + ' ', hit = byLen.find(d => d.n && f.includes(' ' + d.n + ' '));
+        if (hit) r = { id: hit.id, name: hit.name }; else if (!name) name = b.text.slice(0, 60);
+      }
     }
     if (r.id) { const k = r.id + '|' + b.date; if (!seen.has(k)) { seen.add(k); rows.push({ pharmacy_id: r.id, duty_date: b.date }); } }
     else if (r.amb) amb.push({ date: b.date, name, options: r.amb });
-    else { const u = unmatched[name] || (unmatched[name] = { count: 0, address: cells.length >= 5 ? cells[3] : null, phone: cells.length >= 5 ? cells[4] : null }); u.count++; }
+    else { const u = unmatched[name] || (unmatched[name] = { count: 0, address, phone }); u.count++; }
+  });
+  const elsewhere = {};
+  Object.keys(unmatched).forEach(nm => {
+    const h = matchPharm(trNorm(nm), (dirAll || []).filter(d => !dir.some(x => x.id === d.id)));
+    if (h.id) { const d = dirAll.find(x => x.id === h.id), c = ST.cities.find(x => x.id === d.city_id); elsewhere[nm] = c ? c.name : 'başka şehir'; }
   });
   const dates = rows.map(x => x.duty_date).sort(), minDate = dates[0] || '', maxDate = dates[dates.length - 1] || '', have = new Set(dates), gaps = [];
   for (let d = minDate, i = 0; d && d <= maxDate && i < 400; d = addDays(d, 1), i++) if (!have.has(d)) gaps.push(d);
-  return { rows, unmatched, amb, blocks: blocks.length, minDate, maxDate, gaps };
+  return { rows, unmatched, amb, elsewhere, blocks: blocks.length, minDate, maxDate, gaps, dirCount: dir.length, dirSample: dir.slice(0, 4).map(d => d.name) };
 }
 function readNb() {
   if (!$('n_text')) return;
   Object.assign(ST.nb, { city: $('n_city').value, year: parseInt($('n_year').value, 10) || new Date().getFullYear(), text: $('n_text').value, replace: $('n_rep').checked });
 }
 function nbView() {
-  const n = ST.nb, r = n.result, um = r ? Object.entries(r.unmatched) : [];
+  const n = ST.nb, r = n.result, um = r ? Object.entries(r.unmatched) : [], ew = r ? Object.entries(r.elsewhere) : [], truly = um.filter(([k]) => !(r && r.elsewhere[k]));
+  const byCity = {}; ew.forEach(([k, c]) => { byCity[c] = (byCity[c] || 0) + 1; });
   return `<div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Nöbet takvimini toplu gir</h2>
-    <p class="text-sm text-ink/60 mb-4">KTEB’in resmî nöbetçi listesinde (<b>kteb.org/lists/dplist</b>) şehri ve <b>Aylık rapor</b>’u seç. Tablonun satırlarını (Nöbet günü, Saat, Eczane adı, Adres, Telefon) kopyalayıp aşağı yapıştır. Her satırda <b>tarih ve eczane adı</b> olması yeterli. Önce <b>Önizle</b>, sonra <b>Kaydet</b>.</p>
+    <p class="text-sm text-ink/60 mb-4">KTEB’in resmî nöbetçi listesinde (<b>kteb.org/lists/dplist</b>) şehri ve <b>Aylık rapor</b>’u seç. Tablonun satırlarını kopyalayıp aşağı yapıştır. Her satırda <b>tarih ve eczane adı</b> olması yeterli. Önce <b>Önizle</b>, sonra <b>Kaydet</b>. <b>Listedeki şehirle yukarıda seçtiğin şehir aynı olmalı.</b></p>
     <div class="grid grid-cols-2 gap-3 mb-3"><div><label class="block text-sm font-semibold mb-1" for="n_city">Şehir *</label>
     <select id="n_city" class="inp"><option value="">Seçin</option>${ST.cities.map(c => `<option value="${c.id}" ${n.city === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
     <div><label class="block text-sm font-semibold mb-1" for="n_year">Yıl</label><input id="n_year" type="number" class="inp" value="${n.year}"></div></div>
     <label class="block text-sm font-semibold mb-1" for="n_text">KTEB listesi</label>
-    <textarea id="n_text" rows="10" class="inp mb-3" placeholder="01 Aralık [Salı]	08:00 - 00:00	DİMAY KAĞCAN ECZANESİ	adres	(0392) 223 86 75">${esc(n.text)}</textarea>
+    <textarea id="n_text" rows="10" class="inp mb-3" placeholder="01 Aralık [Salı] 08:00 - 00:00 DİMAY KAĞCAN ECZANESİ adres (0392) 223 86 75">${esc(n.text)}</textarea>
     <label class="flex items-center gap-2 mb-3 text-sm"><input type="checkbox" id="n_rep" ${n.replace ? 'checked' : ''}> Bu şehirde, listedeki tarihlerde daha önce girilmiş nöbetleri silip bu listeyle değiştir</label>
     <button class="btn" data-act="nobet-preview" type="button">Önizle</button>
-    ${r ? `<div class="border-t border-ink/10 mt-4 pt-4"><p><b>${r.blocks}</b> satır okundu, <b class="text-sea">${r.rows.length}</b> nöbet kaydı eşleşti${r.minDate ? ' (' + r.minDate + ' → ' + r.maxDate + ')' : ''}.</p>
+    ${r ? `<div class="border-t border-ink/10 mt-4 pt-4">
+      <p class="text-sm ${r.dirCount ? 'text-ink/60' : 'text-red-700 font-semibold'}">Seçili şehirde eczane listende <b>${r.dirCount}</b> eczane kayıtlı${r.dirCount ? ' (örnek: ' + esc(r.dirSample.join(', ')) + ')' : '. Önce bu şehrin eczanelerini Eczane toplu ekle ile gir ya da doğru şehri seç.'}</p>
+      <p class="mt-2"><b>${r.blocks}</b> satır okundu, <b class="text-sea">${r.rows.length}</b> nöbet kaydı eşleşti${r.minDate ? ' (' + r.minDate + ' → ' + r.maxDate + ')' : ''}.</p>
+      ${ew.length ? `<p class="mt-2 text-sm bg-lemon/50 rounded-lg p-2"><b>${ew.length}</b> eczane <b>başka bir şehirde</b> kayıtlı (${Object.entries(byCity).map(([c, k]) => esc(c) + ': ' + k).join(', ')}). Büyük ihtimalle <b>yanlış şehir seçtin</b>, doğru şehri seçip tekrar önizle.</p>` : ''}
       ${r.gaps.length ? `<p class="text-sm text-red-700 mt-1">Hiç eşleşme olmayan günler: ${esc(r.gaps.slice(0, 10).join(', '))}${r.gaps.length > 10 ? '…' : ''}</p>` : ''}
-      ${um.length ? `<p class="font-semibold mt-3">Eşleşmeyen ${um.length} eczane</p><ul class="text-sm mb-2">${um.map(([k, v]) => `<li>• ${esc(k)} <span class="text-ink/50">(${v.count} gün)</span></li>`).join('')}</ul>
+      ${truly.length ? `<p class="font-semibold mt-3">Hiçbir şehirde bulunamayan ${truly.length} eczane</p><ul class="text-sm mb-2">${truly.map(([k, v]) => `<li>• ${esc(k)} <span class="text-ink/50">(${v.count} gün)</span></li>`).join('')}</ul>
         <p class="text-xs text-ink/60 mb-2">Bunları listeye eklemek için düğmeyi kullan (adres ve telefon KTEB satırından alınır) ya da yazımı düzeltip tekrar önizle.</p>` : ''}
       ${r.amb.length ? `<p class="font-semibold mt-3">Birden fazla eczaneyle eşleşen ${r.amb.length} satır</p><ul class="text-sm mb-2">${r.amb.slice(0, 10).map(a => `<li>• ${esc(a.date)} · ${esc(a.name)} → ${a.options.map(o => esc(o.name)).join(' / ')}</li>`).join('')}</ul>` : ''}
-      <div class="flex flex-wrap gap-2 mt-3">${r.rows.length ? '<button class="btn" data-act="nobet-save" type="button">Kaydet</button>' : ''}${um.length ? '<button class="btn2" data-act="nobet-addmissing" type="button">Eşleşmeyenleri eczane listesine ekle</button>' : ''}</div></div>` : ''}</div>`;
+      <div class="flex flex-wrap gap-2 mt-3">${r.rows.length ? '<button class="btn" data-act="nobet-save" type="button">Kaydet</button>' : ''}${truly.length ? '<button class="btn2" data-act="nobet-addmissing" type="button">Bulunamayanları eczane listesine ekle</button>' : ''}</div></div>` : ''}</div>`;
 }
 
 // ---------- Geri bildirimler ----------
@@ -353,12 +374,13 @@ document.addEventListener('click', e => {
     });
     case 'nobet-preview': readNb(); return run(async () => {
       const n = ST.nb; if (!n.city) throw new Error('Şehir seç.'); if (!n.text.trim()) throw new Error('KTEB listesini yapıştır.');
-      n.result = analyzeNb(n.text, n.year, await fetchDir(n.city)); ST.msg = '';
+      const all = await fetchDirAll(); n.result = analyzeNb(n.text, n.year, all.filter(d => d.city_id === n.city), all); ST.msg = '';
     });
     case 'nobet-addmissing': readNb(); return run(async () => {
-      const n = ST.nb, miss = n.result ? Object.entries(n.result.unmatched) : []; if (!miss.length) throw new Error('Eklenecek eczane yok.');
+      const n = ST.nb, miss = n.result ? Object.entries(n.result.unmatched).filter(([k]) => !n.result.elsewhere[k]) : []; if (!miss.length) throw new Error('Eklenecek eczane yok.');
       await rest('pharmacy_directory', { method: 'POST', body: JSON.stringify(miss.map(([name, v]) => ({ city_id: n.city, name, phone: v.phone, address: v.address, map_url: null }))) });
-      n.result = analyzeNb(n.text, n.year, await fetchDir(n.city)); ST.msg = miss.length + ' eczane listeye eklendi. Önizleme güncellendi, kontrol edip Kaydet’e bas.';
+      const all = await fetchDirAll(); n.result = analyzeNb(n.text, n.year, all.filter(d => d.city_id === n.city), all);
+      ST.msg = miss.length + ' eczane listeye eklendi. Önizleme güncellendi, kontrol edip Kaydet’e bas.';
     });
     case 'nobet-save': readNb(); return run(async () => {
       const n = ST.nb, r = n.result; if (!r || !r.rows.length) throw new Error('Önce Önizle’ye bas.');
