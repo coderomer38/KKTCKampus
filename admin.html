@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="app" class="max-w-3xl mx-auto p-4"></div>
+<div id="app" class="max-w-4xl mx-auto p-4"></div>
 <script src="js/config.js"></script>
 <script>
 const C = window.CONFIG || {}, BASE = (C.SUPABASE_URL || '').trim().replace(/\/+$/, ''), KEY = (C.SUPABASE_ANON_KEY || '').trim();
@@ -26,7 +26,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S; try { S = JSON.parse(localStorage.getItem('kk_admin')); } catch { S = null; }
 const saveS = v => { S = v; try { v ? localStorage.setItem('kk_admin', JSON.stringify(v)) : localStorage.removeItem('kk_admin'); } catch {} };
-const ST = { table: 'guides', rows: [], cities: [], unis: [], editing: null, msg: '', err: '', denied: false };
+const ST = { table: 'home', home: null, rows: [], cities: [], unis: [], editing: null, msg: '', err: '', denied: false };
 const today = () => new Date().toLocaleDateString('sv-SE');
 const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd + n).toLocaleDateString('sv-SE'); };
 
@@ -44,7 +44,7 @@ const T = {
     {k:'checklist_json', l:'Yapılacaklar (her satıra bir adım)', t:'lines'},
     {k:'places_type', l:'Bu rehberde gösterilecek yerler', t:'sel', nl:'Yok', o:PLACE_TYPES},
     {k:'display_order', l:'Sıra', t:'num'}, {k:'is_published', l:'Yayında', t:'chk', def:true}]},
-  emergency_and_pharmacies: { label:'Eczane ve acil', title:'name', ord:'created_at.desc', sub:r => (r.type === 'pharmacy' ? 'Nöbetçi eczane ' + (r.valid_date || '') : 'Acil') + ' · ' + (r.phone || ''), fields:[
+  emergency_and_pharmacies: { label:'Acil numaralar', title:'name', ord:'created_at.desc', sub:r => (r.type === 'pharmacy' ? 'Nöbetçi eczane ' + (r.valid_date || '') : 'Acil') + ' · ' + (r.phone || ''), fields:[
     {k:'type', l:'Tür', t:'sel', req:1, o:[['pharmacy','Nöbetçi eczane'],['emergency','Acil numara']]},
     REF_C, {k:'name', l:'Ad', req:1}, {k:'phone', l:'Telefon'}, {k:'address', l:'Adres'},
     {k:'map_url', l:'Harita linki'}, {k:'valid_date', l:'Geçerli tarih (nöbetçi eczane için)', t:'date', def:'today'}]},
@@ -126,10 +126,9 @@ function render() {
   const head = `<header class="flex items-center justify-between mb-4"><h1 class="text-2xl">Yönetim</h1>
     <span class="text-sm text-ink/60">${esc(S.email)} <button class="underline ml-2" data-act="logout">Çıkış</button></span></header>`;
   if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
-  a.innerHTML = head + `<nav class="flex flex-wrap gap-2 mb-4">${Object.entries(T).map(([k, v]) =>
-    `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${v.label}</button>`).join('')}<button data-act="tab" data-id="dirbulk" class="${ST.table === 'dirbulk' ? 'btn' : 'btn2'}">Eczane toplu ekle</button><button data-act="tab" data-id="duty" class="${ST.table === 'duty' ? 'btn' : 'btn2'}">Nöbet takvimi</button><button data-act="tab" data-id="dutybulk" class="${ST.table === 'dutybulk' ? 'btn' : 'btn2'}">Nöbet toplu giriş</button><button data-act="tab" data-id="rapor" class="${ST.table === 'rapor' ? 'btn' : 'btn2'}">Tıklama raporu</button><button data-act="tab" data-id="fb" class="${ST.table === 'fb' ? 'btn' : 'btn2'}">Geri bildirim</button></nav>
+  a.innerHTML = head + `${navHtml()}
     ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
-    ${ST.table === 'dutybulk' ? nbView() : ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+    ${ST.table === 'home' ? homeView() : ST.table === 'dutybulk' ? nbView() : ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
 }
 
 // ---------- Toplu eczane girişi ----------
@@ -293,6 +292,39 @@ function nbView() {
       <div class="flex flex-wrap gap-2 mt-3">${r.rows.length ? '<button class="btn" data-act="nobet-save" type="button">Kaydet</button>' : ''}${truly.length ? '<button class="btn2" data-act="nobet-addmissing" type="button">Bulunamayanları eczane listesine ekle</button>' : ''}</div></div>` : ''}</div>`;
 }
 
+// ---------- Gezinme ve genel bakış ----------
+const TAB_LABELS = { home: 'Genel bakış', dirbulk: 'Eczane toplu ekle', duty: 'Nöbet takvimi', dutybulk: 'Nöbet toplu giriş', rapor: 'Tıklama raporu', fb: 'Geri bildirim' };
+const GROUPS = [['Genel', ['home']], ['İçerik', ['guides', 'places', 'sponsors_and_deals']], ['Eczane', ['pharmacy_directory', 'dirbulk', 'duty', 'dutybulk', 'emergency_and_pharmacies']],
+  ['Şehir ve üniversite', ['cities', 'universities']], ['Raporlar', ['rapor', 'fb']]];
+const tabLabel = k => (T[k] ? T[k].label : TAB_LABELS[k]) + (k === 'fb' && ST.home && ST.home.fb ? ' (' + ST.home.fb + ')' : '');
+function navHtml() {
+  const g = GROUPS.find(x => x[1].includes(ST.table)) || GROUPS[0];
+  return `<nav class="mb-4"><div class="flex flex-wrap gap-1 mb-3 border-b border-ink/10 pb-2">${GROUPS.map(([l, ts]) =>
+    `<button data-act="tab" data-id="${ts[0]}" class="px-3 py-1.5 rounded-lg text-sm font-semibold ${ts.includes(ST.table) ? 'bg-ink text-white' : 'text-ink/70 hover:bg-white'}">${l}${l === 'Raporlar' && ST.home && ST.home.fb ? ' •' : ''}</button>`).join('')}</div>
+    ${g[1].length > 1 ? `<div class="flex flex-wrap gap-2">${g[1].map(k => `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${tabLabel(k)}</button>`).join('')}</div>` : ''}</nav>`;
+}
+async function loadHome() {
+  const t0 = today(), t1 = addDays(t0, 6);
+  const [g, pl, fb, dl, duty] = await Promise.all([
+    rest('guides?select=id,is_published'), rest('places?select=id,is_published,is_featured'), rest('feedback?select=id'), rest('sponsors_and_deals?select=id'),
+    rest(`pharmacy_duty?select=duty_date,pharmacy:pharmacy_directory(city_id)&duty_date=gte.${t0}&duty_date=lte.${t1}&limit=5000`)]);
+  const cov = {};
+  duty.forEach(x => { const c = x.pharmacy && x.pharmacy.city_id; if (!c) return; cov[c] = cov[c] || {}; cov[c][x.duty_date] = (cov[c][x.duty_date] || 0) + 1; });
+  ST.home = { guides: g.filter(x => x.is_published).length, drafts: g.filter(x => !x.is_published).length, places: pl.filter(x => x.is_published).length,
+    placeDrafts: pl.filter(x => !x.is_published).length, featured: pl.filter(x => x.is_featured).length, fb: fb.length, deals: dl.length, cov, days: Array.from({ length: 7 }, (_, i) => addDays(t0, i)) };
+}
+function homeView() {
+  const h = ST.home; if (!h) return '<p class="text-ink/50">Yükleniyor…</p>';
+  const stat = (n, l, warn) => `<div class="bg-white rounded-xl p-4"><div class="text-3xl d ${warn && n ? 'text-red-700' : ''}">${n}</div><div class="text-sm text-ink/60">${l}</div></div>`;
+  const wd = d => new Date(d + 'T00:00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric' });
+  return `<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">${stat(h.guides, 'Yayındaki rehber')}${stat(h.drafts, 'Taslak rehber', 1)}${stat(h.places, 'Yayındaki yer')}${stat(h.placeDrafts, 'Taslak yer', 1)}${stat(h.featured, 'Öne çıkan yer')}${stat(h.deals, 'Fırsat')}${stat(h.fb, 'Bekleyen geri bildirim', 1)}</div>
+    <div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Nöbetçi eczane doluluğu (7 gün)</h2>
+    <p class="text-sm text-ink/60 mb-3">Kırmızı kutu: o gün o şehirde nöbetçi eczane yok. Eksik gün varsa <b>Eczane › Nöbet toplu giriş</b>’ten ekle.</p>
+    <div class="overflow-x-auto"><table class="w-full text-sm text-center"><thead><tr><th class="text-left py-1">Şehir</th>${h.days.map(d => `<th class="font-normal text-ink/60">${wd(d)}</th>`).join('')}</tr></thead><tbody>
+    ${ST.cities.map(c => `<tr class="border-t border-ink/10"><td class="text-left py-2 font-semibold">${esc(c.name)}</td>${h.days.map(d => { const n = (h.cov[c.id] || {})[d] || 0;
+      return `<td class="p-1"><span class="inline-block min-w-8 rounded-lg py-1 ${n ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800 font-bold'}">${n}</span></td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
+
 // ---------- Geri bildirimler ----------
 const KINDS = { hata: 'Yanlış bilgi', oneri: 'Öneri', diger: 'Diğer' };
 async function loadFb() { ST.fb = await rest('feedback?select=*&order=created_at.desc&limit=200'); }
@@ -346,7 +378,7 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
+    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
     case 'new': ST.editing = {}; return render();
     case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
     case 'cancel': ST.editing = null; return render();
@@ -444,7 +476,7 @@ async function boot() {
   if (!S) return;
   const p = await rest(`profiles?id=eq.${S.uid}&select=role`);
   ST.denied = !(p && p[0] && p[0].role === 'admin');
-  if (!ST.denied) { await loadRefs(); await load(); }
+  if (!ST.denied) { await loadRefs(); await loadHome(); }
 }
 render();
 boot().then(render).catch(e => { ST.err = e.message; render(); });

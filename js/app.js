@@ -83,12 +83,12 @@ function row(label, sub, active, act, id) {
 }
 
 function onboardView() {
-  if (!state.ready) return `<p class="p-8 text-ink/60">Yükleniyor…</p>`;
+  if (!state.ready) return `<main class="min-h-screen bg-ink px-6 safe-top"><div class="skel h-5 w-28 mb-4" style="opacity:.2"></div><div class="skel h-24 mb-6" style="opacity:.2"></div><div class="skel h-16 mb-3" style="opacity:.2"></div><div class="skel h-16 mb-3" style="opacity:.2"></div></main>`;
   const step2 = !!state.pickCity;
   const list = step2
     ? state.unis.filter(u => u.city_id === state.pickCity.id).map(u => row(u.short_name, u.name, u.is_active, 'uni', u.id)).join('')
     : state.cities.map(c => row(c.name, '', c.is_active, 'city', c.id)).join('');
-  return `<main class="min-h-screen bg-ink text-white px-6 pt-14 pb-10">
+  return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10">
     <p class="text-lemon font-semibold mb-2">Kıbrıs Kampüs</p>
     <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?'}</h1>
     <p class="text-white/60 mb-8">${step2 ? 'Rehber ve fırsatları üniversitene göre göstereceğiz.' : 'Seçimini istediğin zaman değiştirebilirsin.'}</p>
@@ -103,7 +103,7 @@ const TABS = [
 ];
 
 function soon(title, text) {
-  return `<div class="bg-white rounded-2xl p-6 text-center mt-4"><h2 class="font-display font-extrabold text-xl mb-1">${title}</h2>
+  return `<div class="card p-6 text-center mt-4"><h2 class="font-display font-extrabold text-xl mb-1">${title}</h2>
   <p class="text-ink/60">${text}</p></div>`;
 }
 
@@ -124,10 +124,10 @@ async function loadFx() {
 }
 function fxCard() {
   const f = state.fx;
-  if (!f) return `<section class="bg-white rounded-2xl p-4 text-sm text-ink/50">Döviz kurları yükleniyor…</section>`;
-  if (f.failed) return `<section class="bg-white rounded-2xl p-4 text-sm text-ink/50">Döviz kurları şu an alınamadı.</section>`;
+  if (!f) return `<section class="card p-4 text-sm text-ink/50">Döviz kurları yükleniyor…</section>`;
+  if (f.failed) return `<section class="card p-4 text-sm text-ink/50">Döviz kurları şu an alınamadı.</section>`;
   const c = (sym, n, v) => `<div class="text-center"><p class="text-xs text-ink/50">${n}</p><p class="font-display font-extrabold text-xl">${sym}1</p><p class="text-sea font-semibold">${v.toFixed(2)} ₺</p></div>`;
-  return `<section class="bg-white rounded-2xl p-4"><div class="flex items-center gap-2 mb-3"><i data-lucide="banknote" class="text-sea"></i><b>Döviz kuru</b></div>
+  return `<section class="card p-4"><div class="flex items-center gap-2 mb-3"><i data-lucide="banknote" class="text-sea"></i><b>Döviz kuru</b></div>
     <div class="grid grid-cols-3 gap-2">${c('£', 'Sterlin', f.GBP)}${c('€', 'Euro', f.EUR)}${c('$', 'Dolar', f.USD)}</div>
     <p class="text-xs text-ink/40 mt-3">Yaklaşık değerdir, günlük güncellenir. Banka ve döviz bürosu kuru farklı olabilir.</p></section>`;
 }
@@ -138,7 +138,7 @@ function pharmFoot() {
 function pharmacyCard() {
   const s = state.sel, t = today();
   const list = state.duty.map(x => x.pharmacy).filter(p => p && (!p.city_id || p.city_id === s.cityId)).sort((a, b) => a.name.localeCompare(b.name, 'tr')).slice(0, 6);
-  return `<section class="bg-white rounded-2xl p-4"><div class="flex items-center gap-2 mb-2"><i data-lucide="pill" class="text-sea"></i><b>Nöbetçi eczane · bugün</b></div>` +
+  return `<section class="card p-4"><div class="flex items-center justify-between mb-2"><span class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-sea/15 flex items-center justify-center"><i data-lucide="pill" class="w-4 h-4 text-sea"></i></span><b>Nöbetçi eczane</b></span><span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5">Bugün · ${list.length}</span></div>` +
     (list.length ? list.map(p => { const m = safeUrl(p.map_url);
       return `<div class="py-3 border-t border-ink/10 first:border-0"><b>${esc(p.name)}</b><p class="text-sm text-ink/60">${esc(p.address || '')}</p>
         <div class="flex gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
@@ -151,7 +151,7 @@ function myDeals() {
 }
 function dealCard(d) {
   const u = safeUrl(d.contact_link);
-  return `<div class="bg-white rounded-2xl p-4 mb-3 ${d.is_featured ? 'ring-2 ring-lemon' : ''}">
+  return `<div class="card p-4 mb-3 ${d.is_featured ? 'ring-2 ring-lemon' : ''}">
     ${d.is_featured ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5">Öne çıkan</span>' : ''}
     <b class="block font-display text-lg mt-1">${esc(d.business_name)}</b><p>${esc(d.offer_text)}</p>
     <div class="flex items-center justify-between mt-2"><span class="text-xs text-ink/50">${DEAL_CATS[d.category] || ''}${d.expires_at ? ' · ' + trDate(d.expires_at) + ' tarihine kadar' : ''}</span>
@@ -205,6 +205,7 @@ function installCard() {
     <button data-act="hideinstall" class="text-xs underline">Kapat</button></span></section>`;
 }
 
+const CAT_ICON = {saglik:'🩺',acil:'🚨',ulasim:'🚌',resmi_islemler:'🏛️',hat_banka:'💳',barinma:'🏠',kampus_yasam:'🎓'};
 const CATS = {saglik:'Sağlık',acil:'Acil durumlar',ulasim:'Ulaşım',resmi_islemler:'Resmî işlemler',hat_banka:'Hat ve banka',barinma:'Barınma',kampus_yasam:'Kampüs yaşamı'};
 const chk = {
   get(id) { try { return JSON.parse(localStorage.getItem('kk_chk_' + id)) || []; } catch { return []; } },
@@ -233,7 +234,7 @@ function mapLink(p) {
 }
 const isFeat = p => !!(p.is_featured && (!p.featured_until || p.featured_until >= today()));
 function placeCard(p, badge) {
-  return `<div class="bg-white rounded-2xl p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon' : ''}">
+  return `<div class="card p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon' : ''}">
     ${isFeat(p) ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5 mr-1">Öne çıkan</span>' : ''}${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
     <b class="block mt-1">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
     <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}
@@ -258,9 +259,9 @@ function guideList() {
   if (!gs.length) return soon('Rehber', 'Bu üniversite için henüz içerik eklenmedi.');
   const cats = [...new Set(gs.map(g => g.category))];
   return `<h1 class="font-display font-extrabold text-3xl mt-2">Rehber</h1>` + cats.map(c =>
-    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2">${CATS[c] || esc(c)}</h2>` +
+    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="w-8 h-8 rounded-xl bg-sea/10 flex items-center justify-center text-base">${CAT_ICON[c] || '📌'}</span>${CATS[c] || esc(c)}</h2>` +
     gs.filter(g => g.category === c).map(g => { const p = progress(g);
-      return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left bg-white rounded-2xl p-4 mb-3 active:scale-[.98]">
+      return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left card p-4 mb-3 active:scale-[.98]">
         <b class="font-display text-lg">${esc(g.title)}</b><p class="text-sm text-ink/60 mb-2">${esc(g.summary)}</p>
         ${p.total ? bar(p) + `<p class="text-xs text-ink/50 mt-1">${p.done}/${p.total} adım tamam</p>` : ''}</button>`; }).join('')).join('');
 }
@@ -269,7 +270,7 @@ function guideDetail(g) {
   return `<button data-act="gback" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Rehber</button>
     <h1 class="font-display font-extrabold text-3xl leading-tight">${esc(g.title)}</h1>
     <p class="text-ink/60 mt-1 mb-4">${esc(g.summary)}</p>
-    ${items.length ? `<section class="bg-white rounded-2xl p-4 mb-5"><div class="flex justify-between mb-2"><b>Yapılacaklar</b><span class="text-sm text-ink/60">${p.done}/${p.total}</span></div>${bar(p)}
+    ${items.length ? `<section class="card p-4 mb-5"><div class="flex justify-between mb-2"><b>Yapılacaklar</b><span class="text-sm text-ink/60">${p.done}/${p.total}</span></div>${bar(p)}
       <div class="mt-3">${items.map(x => { const on = done.includes(String(x.id));
         return `<button data-act="chk" data-id="${esc(g.id)}" data-item="${esc(x.id)}" class="w-full flex items-center gap-3 text-left py-2">
           <i data-lucide="${on ? 'check-circle-2' : 'circle'}" class="${on ? 'text-sea' : 'text-ink/30'}"></i>
@@ -314,7 +315,7 @@ function aboutView() {
       ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
     </div>
     <h2 class="font-display font-extrabold text-xl mt-5 mb-2">Geri bildirim</h2>
-    <div class="bg-white rounded-2xl p-4">
+    <div class="card p-4">
       ${state.fbMsg ? `<p class="bg-lemon/60 rounded-lg p-2 text-sm mb-3">${esc(state.fbMsg)}</p>` : ''}
       ${pre.ref ? `<p class="text-xs text-ink/50 mb-2">Konu: ${esc(pre.ref)}</p>` : ''}
       <label class="block text-sm font-semibold mb-1" for="fb_kind">Tür</label>
@@ -329,12 +330,24 @@ function aboutView() {
     </div>`;
 }
 
+function skeleton() {
+  return `<div class="skel h-44 mt-2 mb-4"></div><div class="skel h-28 mb-3"></div><div class="skel h-36 mb-3"></div><div class="skel h-20"></div>`;
+}
 function tabContent() {
   const s = state.sel;
+  if (!state.ready) return skeleton();
   if (state.tab === 'about') return aboutView();
   if (state.tab === 'home') return `
-    <h1 class="font-display font-extrabold text-3xl leading-tight mt-2">Hoş geldin,<br>${esc(s.uniShort)} öğrencisi</h1>
-    <p class="text-ink/60 mt-1 mb-5">${esc(s.uniName)} · ${esc(s.cityName)}</p>
+    <section class="hero p-5 pb-9 mt-2 mb-4">
+      <p class="text-white/70 text-sm relative z-10">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+      <h1 class="font-display font-extrabold text-3xl leading-tight mt-1 relative z-10">Hoş geldin,<br>${esc(s.uniShort)} öğrencisi</h1>
+      <p class="text-white/75 mt-1 relative z-10">${esc(s.uniName)} · ${esc(s.cityName)}</p>
+      <div class="flex flex-wrap gap-2 mt-4 relative z-10">
+        <button data-act="tab" data-id="sos" class="bg-white/15 rounded-full px-3 py-1.5 text-sm font-semibold">🚨 Acil</button>
+        <button data-act="tab" data-id="guide" class="bg-white/15 rounded-full px-3 py-1.5 text-sm font-semibold">📚 Rehber</button>
+        <button data-act="tab" data-id="mekan" class="bg-white/15 rounded-full px-3 py-1.5 text-sm font-semibold">📍 Mekânlar</button>
+      </div>
+    </section>
     <div class="space-y-3">
       ${installCard()}
       ${fxCard()}
@@ -343,32 +356,34 @@ function tabContent() {
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
         <i data-lucide="phone-call" class="text-lemon"></i><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${dealsHome()}
-      <button data-act="tab" data-id="about" class="w-full bg-white rounded-2xl p-4 text-left flex items-center justify-between mt-2"><span><b>Geri bildirim ve hakkında</b><br><span class="text-sm text-ink/60">Yanlış bilgi mi gördün? Öneri mi var? Gizlilik bilgisi de burada.</span></span><i data-lucide="chevron-right"></i></button>
+      <button data-act="tab" data-id="about" class="w-full card p-4 text-left flex items-center justify-between mt-2"><span><b>Geri bildirim ve hakkında</b><br><span class="text-sm text-ink/60">Yanlış bilgi mi gördün? Öneri mi var? Gizlilik bilgisi de burada.</span></span><i data-lucide="chevron-right"></i></button>
     </div>`;
   if (state.tab === 'guide') { const g = state.guides.find(x => x.id === state.openGuide); return g ? guideDetail(g) : guideList(); }
   if (state.tab === 'mekan') return mekanView();
   if (state.tab === 'deals') return dealsView();
   const items = state.emergency.filter(e => e.type === 'emergency' && (!e.city_id || e.city_id === s.cityId));
   return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-4">Acil numaralar</h1>` +
-    items.map(e => `<a href="tel:${esc(e.phone)}" class="flex items-center justify-between bg-white rounded-2xl px-5 py-4 mb-3 active:scale-[.98]">
+    items.map(e => `<a href="tel:${esc(e.phone)}" class="flex items-center justify-between card px-5 py-4 mb-3 active:scale-[.98]">
       <span class="font-display font-extrabold text-xl">${esc(e.name)}</span>
       <span class="flex items-center gap-2 text-sea font-semibold">${esc(e.phone)}<i data-lucide="phone"></i></span></a>`).join('');
 }
 
 function shell() {
-  return `<header class="sticky top-0 z-10 bg-foam/90 backdrop-blur flex items-center justify-between px-5 pt-4 pb-2">
+  return `<header class="app-header pad-x sticky top-0 z-20 bg-foam/90 backdrop-blur flex items-center justify-between pb-2">
       <span class="font-display font-extrabold text-lg">Kıbrıs Kampüs</span>
       <button data-act="change" class="flex items-center gap-1 bg-ink text-white rounded-full pl-4 pr-3 py-1.5 text-sm font-semibold">${esc(state.sel.uniShort)}<i data-lucide="chevrons-up-down" class="w-4 h-4"></i></button>
     </header>
     ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? 'Canlı veri alınamadı (' + net.failed[0] + '). Örnek veri gösteriliyor.' : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
-    <main class="px-5 pb-28">${tabContent()}</main>
+    <main class="pad-x pb-28 ${state._anim ? 'view-in' : ''}">${tabContent()}</main>
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-5">
       ${TABS.map(t => `<button data-act="tab" data-id="${t.id}" class="flex flex-col items-center gap-0.5 pt-2 text-xs font-semibold ${state.tab === t.id ? 'text-sea' : 'text-ink/50'}">
-        <i data-lucide="${t.icon}"></i>${t.label}</button>`).join('')}</div></nav>`;
+        <span class="px-4 py-0.5 rounded-full transition ${state.tab === t.id ? 'bg-sea/15' : ''}"><i data-lucide="${t.icon}"></i></span>${t.label}</button>`).join('')}</div></nav>`;
 }
 
 function render() {
+  const vk = [state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
+  state._anim = vk !== state._vk; state._vk = vk;
   document.getElementById('app').innerHTML = (!state.sel || state.onboard) ? onboardView() : shell();
   icons();
   if (!state.keep) window.scrollTo(0, 0);
