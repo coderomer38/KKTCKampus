@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .card { background: color-mix(in srgb, var(--panel) var(--pa, 100%), transparent); }
+  .inp { @apply w-full rounded-lg border border-line bg-field px-3 py-2 text-ink outline-none focus:border-accent; }
+  .btn { @apply rounded-lg bg-accent px-3 py-2 text-sm font-bold text-onaccent active:opacity-80; }
+  .btn-soft { @apply rounded-lg bg-track px-3 py-2 text-sm font-bold text-ink active:opacity-80; }
+  .lbl { @apply mb-1 block text-sm text-muted; }
+  .row { @apply flex items-center gap-2; }
+}
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+
+#toast.on{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}
+#sayac{text-shadow:var(--ts,none)}
+#sayac svg text{paint-order:stroke;stroke:var(--tk,none);stroke-width:3px;stroke-linejoin:round}
