@@ -3,122 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Şafak Sayar</title>
-<meta name="theme-color" content="#14172A">
+<meta name="theme-color" content="#0a2530">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Şafak Sayar">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="css/tailwind.css">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kampüs">
+<title>Kıbrıs Kampüs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: { ink:'#0a2530', sea:'#0e7c8a', foam:'#eef5f4', lemon:'#f3d43b' },
+  fontFamily: { display:['Bricolage Grotesque','system-ui','sans-serif'], body:['Figtree','system-ui','sans-serif'] }
+}}};
+</script>
+<style>
+  body { font-family:'Figtree',system-ui,sans-serif; background:#eef5f4; color:#0a2530; }
+  .nav-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
+  button:focus-visible, a:focus-visible { outline:3px solid #f3d43b; outline-offset:2px; }
+  html { background:#eef5f4; }
+  /* Çentik / Dynamic Island / durum çubuğu ve yan kenarlar için güvenli alanlar */
+  .app-header { padding-top:calc(env(safe-area-inset-top, 0px) + .75rem); }
+  .pad-x { padding-left:max(1.25rem, env(safe-area-inset-left, 0px)); padding-right:max(1.25rem, env(safe-area-inset-right, 0px)); }
+  .safe-top { padding-top:calc(env(safe-area-inset-top, 0px) + 3.5rem); }
+  .card { background:#fff; border-radius:1rem; box-shadow:0 1px 2px rgba(10,37,48,.06), 0 6px 16px rgba(10,37,48,.05); }
+  .hero { position:relative; overflow:hidden; color:#fff; border-radius:1.5rem; background:linear-gradient(135deg,#0a2530 0%,#0b5560 55%,#0e7c8a 100%); }
+  .hero::before { content:""; position:absolute; right:-36px; top:-36px; width:130px; height:130px; border-radius:50%; background:rgba(243,212,59,.9); }
+  .hero::after { content:""; position:absolute; left:-20px; right:-20px; bottom:-26px; height:70px; border-radius:50% 50% 0 0; background:rgba(255,255,255,.07); }
+  .view-in { animation:viewIn .28s ease-out; }
+  @keyframes viewIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .skel { background:linear-gradient(90deg,#dfe9e9 25%,#f1f6f6 40%,#dfe9e9 60%); background-size:300% 100%; animation:sh 1.4s infinite; border-radius:1rem; }
+  @keyframes sh { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
+  @media (prefers-reduced-motion: reduce){ * { transition:none !important; animation:none !important; } }
+</style>
 </head>
-<body class="min-h-screen bg-bg font-sans text-ink md:flex md:h-screen md:flex-col">
-
-<header class="sticky top-0 z-20 bg-bg" style="padding-top:env(safe-area-inset-top)">
-  <div class="flex items-center gap-2 overflow-x-auto px-3 py-3 md:px-4 [&>*]:shrink-0">
-    <span class="text-sm font-bold">Kişi</span>
-    <select id="kisi" class="inp !w-40" aria-label="Kişi"></select>
-    <button id="k-yeni" class="btn">Yeni</button>
-    <button id="k-ad" class="btn-soft">Adı değiştir</button>
-    <button id="k-sil" class="btn-soft">Sil</button>
-    <span class="mx-auto"></span>
-    <button id="g-ekle" class="btn">+ Görsel ekle</button>
-    <label id="renk-kap" class="btn-soft hidden cursor-pointer">Rengi seç<input id="renk" type="color" class="sr-only"></label>
-    <button id="t-sil" class="btn-soft hidden">Temayı sil</button>
-    <span class="text-sm font-bold">Tema</span>
-    <select id="tema" class="inp !w-52" aria-label="Tema"></select>
-    <input id="dosya" type="file" accept="image/*" class="hidden">
-  </div>
-</header>
-
-<main class="grid gap-4 px-3 pb-28 pt-1 md:min-h-0 md:flex-1 md:grid-cols-[360px_1fr] md:px-4 md:pb-4">
-
-  <section id="t-bilgi" class="tab hidden space-y-5 bg-panel p-5 md:block md:overflow-y-auto">
-    <div>
-      <span class="lbl">Sevk başlangıç tarihi</span>
-      <div class="row">
-        <select id="gun" class="inp !w-[4.5rem]" aria-label="Gün"></select>
-        <select id="ay" class="inp !w-28" aria-label="Ay"></select>
-        <select id="yil" class="inp !w-24" aria-label="Yıl"></select>
-      </div>
-    </div>
-    <div>
-      <label class="lbl" for="sure">Hizmet süresi</label>
-      <div class="row">
-        <select id="sure" class="inp !w-44"></select>
-        <input id="ozel" type="number" min="1" class="inp !w-24" aria-label="Özel gün sayısı">
-      </div>
-    </div>
-    <div>
-      <span class="lbl">Yol izni hakkı</span>
-      <div class="row flex-wrap">
-        <div id="yol" class="flex overflow-hidden rounded-lg border border-line"><button type="button" data-v="2">2 gün</button><button type="button" data-v="3">3 gün</button></div>
-        <div class="row ml-auto"><span class="text-sm text-muted">Kullanılan</span>
-          <button type="button" id="yolM" class="btn-soft !px-4" aria-label="Azalt">−</button><b id="yolK" class="min-w-[1.2rem] text-center">0</b><button type="button" id="yolP" class="btn-soft !px-4" aria-label="Artır">+</button></div>
-      </div>
-    </div>
-    <div>
-      <label class="lbl" for="izinH">Toplam izin hakkı (gün)</label>
-      <input id="izinH" type="number" inputmode="numeric" min="0" max="90" class="inp !w-24">
-      <p id="izinNot" class="mt-1.5 text-xs text-muted"></p>
-    </div>
-    <div>
-      <span id="izin-bas" class="lbl font-bold !text-ink"></span>
-      <div class="row">
-        <input id="izin-n" type="number" inputmode="numeric" min="1" max="90" class="inp !w-20">
-        <span class="text-sm text-muted">gün</span>
-        <button id="izin-ekle" class="btn">Ekle</button>
-      </div>
-      <p id="izinM" role="status" class="mt-1 min-h-[1.1rem] text-sm text-accent2"></p>
-      <ul id="izin-liste" class="mt-2 min-h-[4.5rem] space-y-1 rounded-lg border border-line bg-field p-1.5"></ul>
-    </div>
-    <div>
-      <span class="lbl font-bold !text-ink">Cezalar (şafağa eklenir)</span>
-      <div class="row">
-        <input id="ceza-n" type="number" inputmode="numeric" min="1" max="999" class="inp !w-20">
-        <span class="text-sm text-muted">gün</span>
-        <input id="ceza-not" type="text" maxlength="40" class="inp !w-28" aria-label="Not">
-        <button id="ceza-ekle" class="btn">Ekle</button>
-      </div>
-      <ul id="ceza-liste" class="mt-2 min-h-[4.5rem] space-y-1 rounded-lg border border-line bg-field p-1.5"></ul>
-    </div>
-    <div>
-      <label class="lbl font-bold !text-ink" for="gor">Arka plan görseli netliği</label>
-      <input id="gor" type="range" min="0" max="100" step="5" class="w-full accent-[var(--accent)]">
-      <div class="flex justify-between text-xs text-muted"><span>Okunaklı</span><span>Görsel net</span></div>
-    </div>
-    <div>
-      <span class="lbl font-bold !text-ink">Yedek</span>
-      <div class="row flex-wrap">
-        <button id="disari" class="btn-soft">Dışa aktar</button>
-        <button id="iceri" class="btn-soft">İçe aktar (veri.json)</button>
-        <input id="iceri-dosya" type="file" accept="application/json,.json" class="hidden">
-      </div>
-    </div>
-    <p class="text-xs text-muted">Bilgiler yalnızca bu cihazda saklanır.<br>Sonuçlar tahminidir; kesin tarih için birlik kayıtları geçerlidir.</p>
-  </section>
-
-  <section id="t-sayac" class="tab relative bg-panel md:order-last md:block md:overflow-y-auto" style="order:-1">
-    <div id="dim" class="pointer-events-none absolute inset-0"></div>
-    <div id="sayac" class="card relative mx-3 my-3 rounded-[22px] px-4 py-6 md:mx-4 md:px-10"></div>
-  </section>
-</main>
-
-<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel md:hidden" style="padding-bottom:env(safe-area-inset-bottom)">
-  <div class="mx-auto grid max-w-md grid-cols-2">
-    <button data-tab="t-sayac" class="nav py-3 text-sm font-bold">Sayaç</button>
-    <button data-tab="t-bilgi" class="nav py-3 text-sm font-bold">Bilgiler</button>
-  </div>
-</nav>
-<dialog id="dlg" class="m-auto w-[min(92vw,380px)] rounded-2xl border border-line bg-bg p-5 text-ink backdrop:bg-black/60"><form method="dialog">
-  <h3 id="dT" class="mb-1.5 text-lg font-bold"></h3><p id="dP" class="mb-2.5 text-muted"></p>
-  <input id="dI" maxlength="30" autocomplete="off" class="inp">
-  <label id="dCL" class="row mt-3"><input type="checkbox" id="dC" class="h-5 w-5"><span id="dCS"></span></label>
-  <div class="mt-4 flex flex-row-reverse gap-2"><button class="btn flex-1" value="ok" id="dOk">Tamam</button><button class="btn-soft flex-1" value="cancel" formnovalidate>Vazgeç</button></div>
-</form></dialog>
-<div id="toast" role="status" class="pointer-events-none fixed bottom-20 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 translate-y-4 rounded-xl bg-ink px-4 py-2.5 text-sm text-bg opacity-0 transition md:bottom-5"></div>
-<script src="app.js"></script>
+<body>
+  <div id="app" class="max-w-md mx-auto min-h-screen"></div>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

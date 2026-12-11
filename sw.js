@@ -1,22 +1,17 @@
-// Şafak Sayar servis çalışanı: çevrimdışı çalışma. Dosyaları değiştirince SURUM'u artır.
-const SURUM = "safak-v3-1";
-const DOSYALAR = ["./", "index.html", "app.js", "css/tailwind.css", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "apple-touch-icon.png", "temalar/kamuflaj.jpg", "temalar/anime_kirmizi.jpg",
-  "temalar/anime_anahtar.jpg", "temalar/anime_itachi.jpg", "temalar/futbol_siyah_beyaz.jpg",
-  "temalar/futbol_gs1.jpg", "temalar/futbol_gs2.jpg"];
-
-self.addEventListener("install", e => {
-  // Tek tek eklenir: bir görsel silinmişse kurulum bozulmaz.
-  e.waitUntil(caches.open(SURUM).then(c => Promise.all(DOSYALAR.map(d => c.add(d).catch(() => {})))).then(() => self.skipWaiting()));
-});
-self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== SURUM).map(x => caches.delete(x)))).then(() => self.clients.claim()));
-});
-self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(SURUM).then(async c => {
-    const eski = await c.match(e.request, { ignoreSearch: true });
-    const ag = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => eski);
-    return eski || ag;           // önce önbellek, arkada güncelle
-  }));
+// Önce ağ, olmazsa önbellek: güncellemeler hemen görünür, internet yokken uygulama yine açılır.
+// Supabase ve döviz verisi ÖNBELLEĞE ALINMAZ (eski eczane/fırsat bilgisi göstermemek için).
+const V = 'kk-v1';
+const SHELL = ['./', 'index.html', 'js/app.js', 'js/config.js', 'manifest.json'];
+const CDN = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET' || u.pathname.endsWith('admin.html')) return;
+  if (u.origin !== location.origin && !CDN.includes(u.hostname)) return;
+  e.respondWith(fetch(r).then(res => {
+    if (res.ok || res.type === 'opaque') { const c = res.clone(); caches.open(V).then(ch => ch.put(r, c)); }
+    return res;
+  }).catch(() => caches.match(r).then(m => m || caches.match('index.html'))));
 });
