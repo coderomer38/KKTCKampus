@@ -1,7 +1,7 @@
 {
   "name": "Kıbrıs Kampüs",
   "short_name": "Kampüs",
-  "description": "KKTC üniversite öğrencileri için şehir ve üniversiteye özel rehber.",
+  "description": "KKTC'de okuyan üniversite öğrencileri için şehir ve üniversiteye özel rehber: hat, banka, ikamet, ulaşım, nöbetçi eczane, mekanlar.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -14,13 +14,25 @@
       "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
+  ],
+  "id": "kibris-kampus",
+  "dir": "ltr",
+  "categories": [
+    "education",
+    "lifestyle"
   ]
 }
