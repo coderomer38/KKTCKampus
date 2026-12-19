@@ -52,6 +52,12 @@ const T = {
     REF_C, REF_U, {k:'business_name', l:'İşletme adı', req:1}, {k:'offer_text', l:'Teklif (örn. Öğrenci kimliğine %15 indirim)', req:1},
     {k:'category', l:'Kategori', t:'sel', req:1, o:[['kafe','Kafe'],['kirtasiye','Kırtasiye'],['berber','Berber'],['yurt','Yurt'],['diger','Diğer']]},
     {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
+  events: { label:'Etkinlikler', title:'title', ord:'starts_at.desc', sub:r => (r.starts_at || '') + ' · ' + (r.venue || '') + (r.is_published === false ? ' · TASLAK' : ''), fields:[
+    REF_C, REF_U, {k:'title', l:'Etkinlik adı', req:1},
+    {k:'category', l:'Tür', t:'sel', req:1, o:[['konser','Konser'],['tiyatro','Tiyatro'],['kulup','Kulüp etkinliği'],['spor','Spor'],['diger','Diğer']]},
+    {k:'organizer', l:'Düzenleyen (kulüp, kurum)'}, {k:'description', l:'Kısa açıklama (en çok 600 karakter)'},
+    {k:'starts_at', l:'Tarih', t:'date', req:1}, {k:'start_time', l:'Saat (örn. 20:00)'}, {k:'venue', l:'Mekân'},
+    {k:'link', l:'Bilgi / bilet linki'}, {k:'is_published', l:'Yayında', t:'chk', def:true}]},
   pharmacy_directory: { label:'Eczane listesi', title:'name', ord:'name', sub:r => (r.phone || '') + ' · ' + (r.address || '') + (r.is_active === false ? ' · pasif' : ''), fields:[
     {k:'city_id', l:'Şehir', t:'ref', ref:'cities', req:1}, {k:'name', l:'Eczane adı', req:1}, {k:'phone', l:'Telefon'}, {k:'address', l:'Adres'},
     {k:'map_url', l:'Harita linki (boşsa adresten otomatik oluşur)'}, {k:'is_active', l:'Aktif (pasifse uygulamada görünmez)', t:'chk', def:true}]},
@@ -294,7 +300,7 @@ function nbView() {
 
 // ---------- Gezinme ve genel bakış ----------
 const TAB_LABELS = { home: 'Genel bakış', dirbulk: 'Eczane toplu ekle', duty: 'Nöbet takvimi', dutybulk: 'Nöbet toplu giriş', rapor: 'Tıklama raporu', fb: 'Geri bildirim' };
-const GROUPS = [['Genel', ['home']], ['İçerik', ['guides', 'places', 'sponsors_and_deals']], ['Eczane', ['pharmacy_directory', 'dirbulk', 'duty', 'dutybulk', 'emergency_and_pharmacies']],
+const GROUPS = [['Genel', ['home']], ['İçerik', ['guides', 'places', 'events', 'sponsors_and_deals']], ['Eczane', ['pharmacy_directory', 'dirbulk', 'duty', 'dutybulk', 'emergency_and_pharmacies']],
   ['Şehir ve üniversite', ['cities', 'universities']], ['Raporlar', ['rapor', 'fb']]];
 const tabLabel = k => (T[k] ? T[k].label : TAB_LABELS[k]) + (k === 'fb' && ST.home && ST.home.fb ? ' (' + ST.home.fb + ')' : '');
 function navHtml() {
