@@ -26,6 +26,9 @@ tailwind.config = { theme: { extend: {
   .nav-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
   button:focus-visible, a:focus-visible { outline:3px solid #f3d43b; outline-offset:2px; }
   html { background:#eef5f4; }
+  /* Sekme geçişindeki yana kayma sayfayı genişletip alt menüyü aşağı itmesin */
+  html, body { overflow-x:hidden; max-width:100%; }
+  #app { overflow-x:clip; }
   /* Çentik / Dynamic Island / durum çubuğu ve yan kenarlar için güvenli alanlar */
   .app-header { padding-top:calc(env(safe-area-inset-top, 0px) + .75rem); }
   .pad-x { padding-left:max(1.25rem, env(safe-area-inset-left, 0px)); padding-right:max(1.25rem, env(safe-area-inset-right, 0px)); }
