@@ -38,6 +38,16 @@ tailwind.config = { theme: { extend: {
   @keyframes viewIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   .skel { background:linear-gradient(90deg,#dfe9e9 25%,#f1f6f6 40%,#dfe9e9 60%); background-size:300% 100%; animation:sh 1.4s infinite; border-radius:1rem; }
   @keyframes sh { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
+  /* Kademeli kart girişi ve dokunma geri bildirimi */
+  .view-in .card, .view-in section > .card { animation:cardIn .35s ease-out both; }
+  .view-in .card:nth-child(2) { animation-delay:.04s; } .view-in .card:nth-child(3) { animation-delay:.08s; }
+  .view-in .card:nth-child(4) { animation-delay:.12s; } .view-in .card:nth-child(n+5) { animation-delay:.16s; }
+  @keyframes cardIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .card, button, a.card { transition:transform .12s ease, box-shadow .12s ease; }
+  .card:active { transform:scale(.985); }
+  nav button { min-height:48px; }
+  nav button:active span { transform:scale(.9); }
+  nav button span { transition:transform .15s ease, background-color .15s ease; }
   @media (prefers-reduced-motion: reduce){ * { transition:none !important; animation:none !important; } }
 </style>
 </head>
