@@ -406,7 +406,7 @@ function shell() {
     </header>
     ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? 'Canlı veri alınamadı (' + net.failed[0] + '). Örnek veri gösteriliyor.' : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
-    <main class="pad-x pb-28 ${state._anim ? 'view-in' : ''}" style="--dx:${state._dx || 0}px">${tabContent()}</main>
+    <main class="pad-x pb-28 ${state._anim ? 'view-in' + (state._load ? ' load-in' : '') : ''}" style="--dx:${state._dx || 0}px">${tabContent()}</main>
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-5">
       ${TABS.map(t => `<button data-act="tab" data-id="${t.id}" class="flex flex-col items-center gap-0.5 pt-2 text-xs font-semibold ${state.tab === t.id ? 'text-sea' : 'text-ink/50'}">
         <span class="px-4 py-0.5 rounded-full transition ${state.tab === t.id ? 'bg-sea/15' : ''}"><i data-lucide="${t.icon}"></i></span>${t.label}</button>`).join('')}</div></nav>`;
@@ -427,6 +427,7 @@ function countUp() {
 function render() {
   const vk = [state.ready, state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
   state._anim = vk !== state._vk; state._vk = vk;
+  state._load = !!state.ready && !state._wasReady; state._wasReady = !!state.ready;
   const ti = TABS.findIndex(t => t.id === state.tab); state._dx = (ti >= 0 && state._ti >= 0 && ti < state._ti) ? -18 : 18; state._ti = ti;
   document.getElementById('app').innerHTML = (!state.sel || state.onboard) ? onboardView() : shell();
   icons(); countUp();
