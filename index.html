@@ -35,13 +35,13 @@ tailwind.config = { theme: { extend: {
   .hero::before { content:""; position:absolute; right:-36px; top:-36px; width:130px; height:130px; border-radius:50%; background:rgba(243,212,59,.9); }
   .hero::after { content:""; position:absolute; left:-20px; right:-20px; bottom:-26px; height:70px; border-radius:50% 50% 0 0; background:rgba(255,255,255,.07); }
   .view-in { animation:viewIn .28s ease-out; }
-  @keyframes viewIn { from { opacity:0; transform:translateX(var(--dx,0px)) translateY(8px); } to { opacity:1; transform:none; } }
+  @keyframes viewIn { from { opacity:0; transform:translateX(var(--dx,0px)); } to { opacity:1; transform:none; } }
   .skel { background:linear-gradient(90deg,#dfe9e9 25%,#f1f6f6 40%,#dfe9e9 60%); background-size:300% 100%; animation:sh 1.4s infinite; border-radius:1rem; }
   @keyframes sh { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
   /* Kademeli kart girişi ve dokunma geri bildirimi */
-  .view-in .card, .view-in section > .card { animation:cardIn .5s cubic-bezier(.2,.8,.2,1) both; }
-  .view-in .card:nth-child(2) { animation-delay:.04s; } .view-in .card:nth-child(3) { animation-delay:.08s; }
-  .view-in .card:nth-child(4) { animation-delay:.12s; } .view-in .card:nth-child(n+5) { animation-delay:.16s; }
+  .load-in .card, .load-in section > .card { animation:cardIn .5s cubic-bezier(.2,.8,.2,1) both; }
+  .load-in .card:nth-child(2) { animation-delay:.04s; } .load-in .card:nth-child(3) { animation-delay:.08s; }
+  .load-in .card:nth-child(4) { animation-delay:.12s; } .load-in .card:nth-child(n+5) { animation-delay:.16s; }
   @keyframes cardIn { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
   .card, button, a.card { transition:transform .12s ease, box-shadow .12s ease; }
   .card:active { transform:scale(.985); }
