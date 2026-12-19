@@ -126,7 +126,7 @@ function fxCard() {
   const f = state.fx;
   if (!f) return `<section class="card p-4 text-sm text-ink/50">Döviz kurları yükleniyor…</section>`;
   if (f.failed) return `<section class="card p-4 text-sm text-ink/50">Döviz kurları şu an alınamadı.</section>`;
-  const c = (sym, n, v) => `<div class="text-center"><p class="text-xs text-ink/50">${n}</p><p class="font-display font-extrabold text-xl">${sym}1</p><p class="text-sea font-semibold">${v.toFixed(2)} ₺</p></div>`;
+  const c = (sym, n, v) => `<div class="text-center"><p class="text-xs text-ink/50">${n}</p><p class="font-display font-extrabold text-xl">${sym}1</p><p class="text-sea font-semibold"><span data-count="${v.toFixed(2)}">${v.toFixed(2)}</span> ₺</p></div>`;
   return `<section class="card p-4"><div class="flex items-center gap-2 mb-3"><i data-lucide="banknote" class="text-sea"></i><b>Döviz kuru</b></div>
     <div class="grid grid-cols-3 gap-2">${c('£', 'Sterlin', f.GBP)}${c('€', 'Euro', f.EUR)}${c('$', 'Dolar', f.USD)}</div>
     <p class="text-xs text-ink/40 mt-3">Yaklaşık değerdir, günlük güncellenir. Banka ve döviz bürosu kuru farklı olabilir.</p></section>`;
@@ -151,7 +151,7 @@ function myDeals() {
 }
 function dealCard(d) {
   const u = safeUrl(d.contact_link);
-  return `<div class="card p-4 mb-3 ${d.is_featured ? 'ring-2 ring-lemon' : ''}">
+  return `<div class="card p-4 mb-3 ${d.is_featured ? 'ring-2 ring-lemon glow' : ''}">
     ${d.is_featured ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5">Öne çıkan</span>' : ''}
     <b class="block font-display text-lg mt-1">${esc(d.business_name)}</b><p>${esc(d.offer_text)}</p>
     <div class="flex items-center justify-between mt-2"><span class="text-xs text-ink/50">${DEAL_CATS[d.category] || ''}${d.expires_at ? ' · ' + trDate(d.expires_at) + ' tarihine kadar' : ''}</span>
@@ -262,7 +262,7 @@ function mapLink(p) {
 }
 const isFeat = p => !!(p.is_featured && (!p.featured_until || p.featured_until >= today()));
 function placeCard(p, badge) {
-  return `<div class="card p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon' : ''}">
+  return `<div class="card p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon glow' : ''}">
     ${isFeat(p) ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5 mr-1">Öne çıkan</span>' : ''}${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
     <b class="block mt-1">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
     <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}
@@ -383,7 +383,7 @@ function tabContent() {
       ${pharmacyCard()}
       ${featuredHome()}
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
-        <i data-lucide="phone-call" class="text-lemon"></i><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
+        <span class="sos-ic inline-block"><i data-lucide="phone-call" class="text-lemon"></i></span><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${eventsHome()}
       ${dealsHome()}
       <button data-act="tab" data-id="about" class="w-full card p-4 text-left flex items-center justify-between mt-2"><span><b>Geri bildirim ve hakkında</b><br><span class="text-sm text-ink/60">Yanlış bilgi mi gördün? Öneri mi var? Gizlilik bilgisi de burada.</span></span><i data-lucide="chevron-right"></i></button>
@@ -406,17 +406,30 @@ function shell() {
     </header>
     ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? 'Canlı veri alınamadı (' + net.failed[0] + '). Örnek veri gösteriliyor.' : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
-    <main class="pad-x pb-28 ${state._anim ? 'view-in' : ''}">${tabContent()}</main>
+    <main class="pad-x pb-28 ${state._anim ? 'view-in' : ''}" style="--dx:${state._dx || 0}px">${tabContent()}</main>
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-5">
       ${TABS.map(t => `<button data-act="tab" data-id="${t.id}" class="flex flex-col items-center gap-0.5 pt-2 text-xs font-semibold ${state.tab === t.id ? 'text-sea' : 'text-ink/50'}">
         <span class="px-4 py-0.5 rounded-full transition ${state.tab === t.id ? 'bg-sea/15' : ''}"><i data-lucide="${t.icon}"></i></span>${t.label}</button>`).join('')}</div></nav>`;
 }
 
+// Sayılar 0'dan değere sayarak çıkar (bir değer için yalnızca bir kez)
+const counted = new Set();
+function countUp() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const to = parseFloat(el.dataset.count); if (!isFinite(to) || counted.has(to)) return; counted.add(to);
+    const t0 = performance.now(), D = 700;
+    const step = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = (to * e).toFixed(2); if (k < 1) requestAnimationFrame(step); else el.textContent = to.toFixed(2); };
+    el.textContent = '0.00'; requestAnimationFrame(step);
+  });
+}
 function render() {
   const vk = [state.ready, state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
   state._anim = vk !== state._vk; state._vk = vk;
+  const ti = TABS.findIndex(t => t.id === state.tab); state._dx = (ti >= 0 && state._ti >= 0 && ti < state._ti) ? -18 : 18; state._ti = ti;
   document.getElementById('app').innerHTML = (!state.sel || state.onboard) ? onboardView() : shell();
-  icons();
+  icons(); countUp();
   if (!state.keep) window.scrollTo(0, 0);
   state.keep = false;
 }
