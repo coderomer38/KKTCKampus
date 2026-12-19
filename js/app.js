@@ -413,7 +413,7 @@ function shell() {
 }
 
 function render() {
-  const vk = [state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
+  const vk = [state.ready, state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
   state._anim = vk !== state._vk; state._vk = vk;
   document.getElementById('app').innerHTML = (!state.sel || state.onboard) ? onboardView() : shell();
   icons();
