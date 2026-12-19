@@ -68,7 +68,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -182,6 +182,34 @@ function mekanView() {
   return head + `<div class="flex gap-2 overflow-x-auto pb-2 mb-2">${chip('all', 'Tümü')}${chip('food', T2.food)}${chip('shopping', T2.shopping)}</div>
     ${list.map(p => placeCard(p, T2[p.type])).join('')}
     <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>`;
+}
+const EV_CATS = { konser: 'Konser', tiyatro: 'Tiyatro', kulup: 'Kulüp', spor: 'Spor', diger: 'Diğer' };
+function myEvents() {
+  const s = state.sel, t = today();
+  return state.events.filter(e => e.starts_at >= t && (!e.city_id || e.city_id === s.cityId) && (!e.university_id || e.university_id === s.uniId))
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
+function eventCard(e) {
+  const u = safeUrl(e.link);
+  return `<div class="card p-4 mb-3">
+    <span class="text-xs font-semibold bg-sea/15 text-sea rounded-full px-2 py-0.5">${EV_CATS[e.category] || 'Etkinlik'}</span>
+    <b class="block font-display text-lg mt-1">${esc(e.title)}</b>
+    <p class="text-sm text-ink/70">${trDate(e.starts_at)}${e.start_time ? ' · ' + esc(e.start_time) : ''}${e.venue ? ' · ' + esc(e.venue) : ''}</p>
+    ${e.organizer ? `<p class="text-xs text-ink/50">Düzenleyen: ${esc(e.organizer)}</p>` : ''}
+    ${e.description ? `<p class="mt-1">${esc(e.description)}</p>` : ''}
+    ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="text-sea font-semibold inline-block mt-2">Detay / bilet</a>` : ''}</div>`;
+}
+function eventsHome() {
+  const es = myEvents().slice(0, 2); if (!es.length) return '';
+  return `<section><div class="flex justify-between items-end mb-2 mt-2"><h2 class="font-display font-extrabold text-xl">Yaklaşan etkinlikler</h2>
+    <button data-act="tab" data-id="events" class="text-sea font-semibold text-sm">Tümü</button></div>${es.map(eventCard).join('')}</section>`;
+}
+function eventsView() {
+  const es = myEvents();
+  return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
+    <h1 class="font-display font-extrabold text-3xl mb-1">Etkinlikler</h1><p class="text-ink/60 mb-4">Konser, tiyatro ve kulüp etkinlikleri. Tarih ve saat değişebilir, katılmadan önce düzenleyiciden teyit et.</p>` +
+    (es.length ? es.map(eventCard).join('') : soon('Yaklaşan etkinlik yok', 'Yeni etkinlikler eklendikçe burada görünecek.')) +
+    `<p class="text-xs text-ink/40 mt-2">Kulübün etkinliğini eklemek istersen “Geri bildirim ve hakkında” bölümünden bize yaz.</p>`;
 }
 function dealsView() {
   const ds = myDeals();
@@ -356,12 +384,14 @@ function tabContent() {
       ${featuredHome()}
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
         <i data-lucide="phone-call" class="text-lemon"></i><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
+      ${eventsHome()}
       ${dealsHome()}
       <button data-act="tab" data-id="about" class="w-full card p-4 text-left flex items-center justify-between mt-2"><span><b>Geri bildirim ve hakkında</b><br><span class="text-sm text-ink/60">Yanlış bilgi mi gördün? Öneri mi var? Gizlilik bilgisi de burada.</span></span><i data-lucide="chevron-right"></i></button>
     </div>`;
   if (state.tab === 'guide') { const g = state.guides.find(x => x.id === state.openGuide); return g ? guideDetail(g) : guideList(); }
   if (state.tab === 'mekan') return mekanView();
   if (state.tab === 'deals') return dealsView();
+  if (state.tab === 'events') return eventsView();
   const items = state.emergency.filter(e => e.type === 'emergency' && (!e.city_id || e.city_id === s.cityId));
   return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-4">Acil numaralar</h1>` +
     items.map(e => `<a href="tel:${esc(e.phone)}" class="flex items-center justify-between card px-5 py-4 mb-3 active:scale-[.98]">
@@ -432,17 +462,18 @@ document.addEventListener('click', e => {
 // ---------- Başlat ----------
 (async function init() {
   render();
-  const [cities, unis, emergency, guides, deals, places, duty] = await Promise.all([
+  const [cities, unis, emergency, guides, deals, places, duty, events] = await Promise.all([
     api('cities', 'select=*&order=display_order'),
     api('universities', 'select=*&order=short_name'),
     api('emergency_and_pharmacies', 'select=*&type=eq.emergency'),
     api('guides', 'select=*&order=display_order'),
     api('sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc'),
     api('places', 'select=*&order=brand,name'),
-    api('pharmacy_duty', `select=duty_date,pharmacy:pharmacy_directory(id,city_id,name,phone,address,map_url)&duty_date=eq.${today()}`)
+    api('pharmacy_duty', `select=duty_date,pharmacy:pharmacy_directory(id,city_id,name,phone,address,map_url)&duty_date=eq.${today()}`),
+    api('events', `select=*&starts_at=gte.${today()}&order=starts_at`)
   ]);
   places.forEach(p => p._r = Math.random());  // öne çıkanlar arasında adil sıralama
-  Object.assign(state, { cities, unis, emergency, guides, deals, places, duty, ready: true });
+  Object.assign(state, { cities, unis, emergency, guides, deals, events, places, duty, ready: true });
   render();
   loadFx().then(() => { state.keep = true; render(); });
 })();
