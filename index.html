@@ -94,6 +94,9 @@ tailwind.config = { theme: { extend: {
   html.dark .skel { background:linear-gradient(90deg,#13303b 25%,#1b4150 40%,#13303b 60%); background-size:300% 100%; }
   html.dark .card { box-shadow:0 1px 2px rgba(0,0,0,.4); }
   html.rm *, html.rm *::before, html.rm *::after { animation:none !important; transition:none !important; }
+  /* Görsel kutuları: açık zemin her iki temada aynı kalır */
+  .art-tile { background:#eef5f4; border-radius:1rem; padding:.25rem; }
+  .hero-sil { position:absolute; left:0; right:0; bottom:0; width:100%; height:auto; opacity:.17; pointer-events:none; z-index:0; }
   @media (prefers-reduced-motion: reduce){ * { transition:none !important; animation:none !important; } }
 </style>
 </head>
