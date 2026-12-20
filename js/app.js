@@ -92,7 +92,7 @@ function onboardView() {
     ? state.unis.filter(u => u.city_id === state.pickCity.id).map(u => row(u.short_name, u.name, u.is_active, 'uni', u.id)).join('')
     : state.cities.map(c => row(c.name, '', c.is_active, 'city', c.id)).join('');
   return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10">
-    <img src="img/onboarding.webp" alt="" class="w-full h-44 object-cover rounded-3xl mb-5" style="object-position:50% 42%" decoding="async" onerror="this.remove()">
+    <div class="rounded-3xl overflow-hidden mb-5 h-44"><img src="img/onboarding.webp" alt="" class="ob-img w-full h-44 object-cover" style="object-position:50% 42%" decoding="async" onerror="this.parentNode.remove()"></div>
     <p class="text-lemon font-semibold mb-2">Kıbrıs Kampüs</p>
     <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?'}</h1>
     <p class="text-white/60 mb-8">${step2 ? 'Rehber ve fırsatları üniversitene göre göstereceğiz.' : 'Seçimini istediğin zaman değiştirebilirsin.'}</p>
@@ -106,7 +106,9 @@ const TABS = [
   {id:'mekan', label:'Mekanlar', icon:'shopping-bag'}, {id:'deals', label:'Fırsatlar', icon:'tag'}, {id:'sos', label:'Acil', icon:'siren'}
 ];
 
-const art = (n, cls = 'w-36 h-36') => `<span class="art-tile inline-block mb-3"><img src="img/${n}.webp" alt="" class="${cls} object-contain" loading="lazy" decoding="async" onerror="this.parentNode.remove()"></span>`;
+// Açık/koyu temaya göre iki sürüm; CSS hangisinin görüneceğini seçer
+const themed = (n, cls, fb = '') => ['', 'dark/'].map((d, i) => `<img src="img/${d}${n}.webp" alt="" class="${i ? 'img-dark' : 'img-light'} ${cls}" loading="lazy" decoding="async" onerror="this.closest('.art-tile').innerHTML='${fb}'">`).join('');
+const art = (n, cls = 'w-36 h-36 object-contain') => `<span class="art-tile float inline-block mb-3">${themed(n, cls)}</span>`;
 function soon(title, text, img) {
   return `<div class="card p-6 text-center mt-4">${img ? art(img) + '<br>' : ''}<h2 class="font-display font-extrabold text-xl mb-1">${title}</h2>
   <p class="text-ink/60">${text}</p></div>`;
@@ -294,7 +296,7 @@ function guideItems() {
   if (!gs.length) return `<p class="text-ink/50 text-center py-8">“${esc(state.gq)}” için rehber bulunamadı. Başka bir kelime dene.</p>`;
   const cats = [...new Set(gs.map(g => g.category))];
   return cats.map(c =>
-    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl"><img src="img/cat-${esc(c)}.webp" alt="" class="w-9 h-9 object-contain" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode('${CAT_ICON[c] || '📌'}'))"></span>${CATS[c] || esc(c)}</h2>` +
+    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl">${themed('cat-' + esc(c), 'w-10 h-10 object-contain', CAT_ICON[c] || '📌')}</span>${CATS[c] || esc(c)}</h2>` +
     gs.filter(g => g.category === c).map(g => { const p = progress(g);
       return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left card p-4 mb-3 active:scale-[.98]">
         <b class="font-display text-lg">${esc(g.title)}</b><p class="text-sm text-ink/60 mb-2">${esc(g.summary)}</p>
