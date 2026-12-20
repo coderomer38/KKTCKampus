@@ -63,24 +63,37 @@ tailwind.config = { theme: { extend: {
   /* Öne çıkan kenarlık parıltısı */
   .glow { animation:glow 3s ease-in-out infinite; }
   @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(243,212,59,0), 0 6px 16px rgba(10,37,48,.05); } 50% { box-shadow:0 0 14px 2px rgba(243,212,59,.55), 0 6px 16px rgba(10,37,48,.05); } }
+  /* Okunabilirlik: açık tema gri tonları (WCAG AA) */
+  html .text-ink\/40 { color:rgba(10,37,48,.62); } html .text-ink\/50 { color:rgba(10,37,48,.66); }
+  html .text-ink\/60 { color:rgba(10,37,48,.72); } html .text-ink\/70 { color:rgba(10,37,48,.8); }
+  html .text-sea { color:#0b6e7b; }
+  /* Sarı üzerinde her zaman koyu yazı */
+  .bg-lemon, .bg-lemon\/60, .bg-lemon *, .bg-lemon\/60 * { color:#0a2530 !important; }
+  .bg-lemon .bg-ink { background:#0a2530; color:#fff !important; }
+  .hover\:bg-lemon:hover, .hover\:bg-lemon:hover * { color:#0a2530 !important; }
+  .hdr-btn { width:2.25rem; height:2.25rem; border-radius:9999px; display:inline-flex; align-items:center; justify-content:center; color:#0a2530; background:rgba(10,37,48,.07); }
+  .hdr-btn:active { transform:scale(.92); }
   /* Koyu tema */
   html.dark, html.dark body { background:#0b1a21; color:#e6f0ef; color-scheme:dark; }
   html.dark .card, html.dark .bg-white { background:#13303b; }
+  html.dark .bg-white\/50 { background:rgba(19,48,59,.55); }
   html.dark .bg-foam, html.dark .bg-foam\/90 { background:#0f242d; }
-  html.dark .bg-foam { color:#8fd3dc; }
-  html.dark .bg-ink { background:#1c4452; }
+  html.dark .bg-ink { background:#1c4452; color:#fff; }
   html.dark .text-ink { color:#e6f0ef; }
-  html.dark .text-ink\/70 { color:rgba(230,240,239,.75); } html.dark .text-ink\/60 { color:rgba(230,240,239,.65); }
-  html.dark .text-ink\/50 { color:rgba(230,240,239,.55); } html.dark .text-ink\/40, html.dark .text-ink\/30 { color:rgba(230,240,239,.42); }
+  html.dark .text-ink\/70 { color:rgba(230,240,239,.8); } html.dark .text-ink\/60 { color:rgba(230,240,239,.7); }
+  html.dark .text-ink\/50 { color:rgba(230,240,239,.62); } html.dark .text-ink\/40, html.dark .text-ink\/30 { color:rgba(230,240,239,.55); }
   html.dark .text-sea { color:#4cc3d1; }
-  html.dark .border-ink\/10, html.dark .border-ink\/20 { border-color:rgba(255,255,255,.12); }
+  html.dark .hdr-btn { color:#e6f0ef; background:rgba(255,255,255,.09); }
+  html.dark .border-ink\/10, html.dark .border-ink\/20 { border-color:rgba(255,255,255,.14); }
   html.dark .bg-sea\/10, html.dark .bg-sea\/15 { background:rgba(76,195,209,.16); }
-  html.dark .bg-lemon\/60 { background:rgba(243,212,59,.28); color:#fff3b0; }
-  html.dark input, html.dark textarea, html.dark select { background:#0f242d; color:#e6f0ef; border-color:rgba(255,255,255,.18); }
-  html.dark input::placeholder, html.dark textarea::placeholder { color:rgba(230,240,239,.4); }
+  html.dark .bg-sea { background:#4cc3d1; }
+  html.dark .bg-lemon\/60 { background:#f3d43b; }
+  html.dark input, html.dark textarea, html.dark select { background:#0f242d; color:#e6f0ef; border-color:rgba(255,255,255,.2); }
+  html.dark input::placeholder, html.dark textarea::placeholder { color:rgba(230,240,239,.5); }
   html.dark nav.bg-white { background:#0f242d; border-color:rgba(255,255,255,.1); }
   html.dark .skel { background:linear-gradient(90deg,#13303b 25%,#1b4150 40%,#13303b 60%); background-size:300% 100%; }
   html.dark .card { box-shadow:0 1px 2px rgba(0,0,0,.4); }
+  html.rm *, html.rm *::before, html.rm *::after { animation:none !important; transition:none !important; }
   @media (prefers-reduced-motion: reduce){ * { transition:none !important; animation:none !important; } }
 </style>
 </head>
