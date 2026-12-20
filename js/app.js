@@ -92,6 +92,7 @@ function onboardView() {
     ? state.unis.filter(u => u.city_id === state.pickCity.id).map(u => row(u.short_name, u.name, u.is_active, 'uni', u.id)).join('')
     : state.cities.map(c => row(c.name, '', c.is_active, 'city', c.id)).join('');
   return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10">
+    <img src="img/onboarding.webp" alt="" class="w-full h-44 object-cover rounded-3xl mb-5" style="object-position:50% 42%" decoding="async" onerror="this.remove()">
     <p class="text-lemon font-semibold mb-2">Kıbrıs Kampüs</p>
     <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?'}</h1>
     <p class="text-white/60 mb-8">${step2 ? 'Rehber ve fırsatları üniversitene göre göstereceğiz.' : 'Seçimini istediğin zaman değiştirebilirsin.'}</p>
@@ -105,8 +106,9 @@ const TABS = [
   {id:'mekan', label:'Mekanlar', icon:'shopping-bag'}, {id:'deals', label:'Fırsatlar', icon:'tag'}, {id:'sos', label:'Acil', icon:'siren'}
 ];
 
-function soon(title, text) {
-  return `<div class="card p-6 text-center mt-4"><h2 class="font-display font-extrabold text-xl mb-1">${title}</h2>
+const art = (n, cls = 'w-36 h-36') => `<span class="art-tile inline-block mb-3"><img src="img/${n}.webp" alt="" class="${cls} object-contain" loading="lazy" decoding="async" onerror="this.parentNode.remove()"></span>`;
+function soon(title, text, img) {
+  return `<div class="card p-6 text-center mt-4">${img ? art(img) + '<br>' : ''}<h2 class="font-display font-extrabold text-xl mb-1">${title}</h2>
   <p class="text-ink/60">${text}</p></div>`;
 }
 
@@ -178,7 +180,7 @@ function featuredHome() {
 function mekanView() {
   const T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'}, all = myPlaces(['food', 'shopping']);
   const head = `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Öğrenci dostu mekânlar</h1><p class="text-ink/60 mb-4">${esc(state.sel.cityName)} için seçtiğimiz yerler.</p>`;
-  if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.');
+  if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.', 'bos-mekan');
   const f = state.mekFilter, list = (f === 'all' ? all : all.filter(p => p.type === f))
     .sort((a, b) => (isFeat(b) - isFeat(a)) || (isFeat(a) ? a._r - b._r : a.name.localeCompare(b.name, 'tr')));
   const chip = (id, l) => `<button data-act="mekf" data-id="${id}" class="shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${f === id ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
@@ -211,7 +213,7 @@ function eventsView() {
   const es = myEvents();
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
     <h1 class="font-display font-extrabold text-3xl mb-1">Etkinlikler</h1><p class="text-ink/60 mb-4">Konser, tiyatro ve kulüp etkinlikleri. Tarih ve saat değişebilir, katılmadan önce düzenleyiciden teyit et.</p>` +
-    (es.length ? es.map(eventCard).join('') : soon('Yaklaşan etkinlik yok', 'Yeni etkinlikler eklendikçe burada görünecek.')) +
+    (es.length ? es.map(eventCard).join('') : soon('Yaklaşan etkinlik yok', 'Yeni etkinlikler eklendikçe burada görünecek.', 'bos-etkinlik')) +
     `<p class="text-xs text-ink/40 mt-2">Kulübün etkinliğini eklemek istersen “Geri bildirim ve hakkında” bölümünden bize yaz.</p>`;
 }
 function dealsView() {
@@ -292,7 +294,7 @@ function guideItems() {
   if (!gs.length) return `<p class="text-ink/50 text-center py-8">“${esc(state.gq)}” için rehber bulunamadı. Başka bir kelime dene.</p>`;
   const cats = [...new Set(gs.map(g => g.category))];
   return cats.map(c =>
-    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="w-8 h-8 rounded-xl bg-sea/10 flex items-center justify-center text-base">${CAT_ICON[c] || '📌'}</span>${CATS[c] || esc(c)}</h2>` +
+    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl"><img src="img/cat-${esc(c)}.webp" alt="" class="w-9 h-9 object-contain" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode('${CAT_ICON[c] || '📌'}'))"></span>${CATS[c] || esc(c)}</h2>` +
     gs.filter(g => g.category === c).map(g => { const p = progress(g);
       return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left card p-4 mb-3 active:scale-[.98]">
         <b class="font-display text-lg">${esc(g.title)}</b><p class="text-sm text-ink/60 mb-2">${esc(g.summary)}</p>
@@ -401,13 +403,16 @@ function aboutView() {
 function skeleton() {
   return `<div class="skel h-44 mt-2 mb-4"></div><div class="skel h-28 mb-3"></div><div class="skel h-36 mb-3"></div><div class="skel h-20"></div>`;
 }
+const citySlug = n => String(n || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ç/g, 'c').replace(/[^a-z]/g, '');
+const SILS = ['girne', 'gazimagusa', 'lefkosa'];
+function heroSil() { const k = citySlug(state.sel && state.sel.cityName); return SILS.includes(k) ? `<img src="img/sil-${k}.webp" alt="" class="hero-sil" decoding="async" onerror="this.remove()">` : ''; }
 function tabContent() {
   const s = state.sel;
   if (!state.ready) return skeleton();
   if (state.tab === 'about') return aboutView();
   if (state.tab === 'settings') return settingsView();
   if (state.tab === 'home') return `
-    <section class="hero p-5 pb-9 mt-2 mb-4">
+    <section class="hero p-5 pb-9 mt-2 mb-4">${heroSil()}
       <p class="text-white/70 text-sm relative z-10">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <h1 class="font-display font-extrabold text-3xl leading-tight mt-1 relative z-10">Hoş geldin,<br>${esc(s.uniShort)} öğrencisi</h1>
       <p class="text-white/75 mt-1 relative z-10">${esc(s.uniName)} · ${esc(s.cityName)}</p>
