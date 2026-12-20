@@ -49,6 +49,9 @@ const P = {
   'shopping-bag':'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
   'check-circle-2':'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>','circle':'<circle cx="12" cy="12" r="10"/>'
 };
+P['settings'] = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
+P['moon'] = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+P['sun'] = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
 P['map-pin'] = '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>';
 P['phone-call'] = P.phone + '<path d="M14.05 2a9 9 0 0 1 8 7.94M14.05 6A5 5 0 0 1 18 10"/>';
 function icons() {
@@ -336,18 +339,32 @@ async function sendFeedback() {
     done('Teşekkürler, bildirimin bize ulaştı.');
   } catch { done('Gönderilemedi, lütfen biraz sonra tekrar dene.', true); }
 }
-// ---------- Tema (otomatik / açık / koyu) ----------
-const themeStore = { get() { try { return localStorage.getItem('kk_theme') || 'auto'; } catch { return 'auto'; } }, set(v) { try { localStorage.setItem('kk_theme', v); } catch {} } };
+// ---------- Tema ve hareket ayarları ----------
+const prefStore = (k, d) => ({ get() { try { return localStorage.getItem(k) || d; } catch { return d; } }, set(v) { try { localStorage.setItem(k, v); } catch {} } });
+const themeStore = prefStore('kk_theme', 'auto'), motionStore = prefStore('kk_motion', 'on');
+const isDark = () => document.documentElement.classList.contains('dark');
 function applyTheme() {
   const t = themeStore.get(), dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.classList.toggle('rm', motionStore.get() === 'off');
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0b1a21' : '#0a2530');
 }
 applyTheme();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch {}
-function themeCard() {
-  const t = themeStore.get(), b = (id, l) => `<button data-act="theme" data-id="${id}" class="flex-1 rounded-xl py-2 font-semibold ${t === id ? 'bg-ink text-white' : 'bg-foam text-ink/70'}">${l}</button>`;
-  return `<h2 class="font-display font-extrabold text-xl mt-5 mb-2">Görünüm</h2><div class="card p-3 flex gap-2">${b('auto', 'Otomatik')}${b('light', 'Açık')}${b('dark', 'Koyu')}</div>`;
+function seg(act, cur, items) {
+  return `<div class="card p-2 flex gap-2">${items.map(([id, l]) => `<button data-act="${act}" data-id="${id}" class="flex-1 rounded-xl py-2.5 font-semibold ${cur === id ? 'bg-ink text-white' : 'bg-foam text-ink/70'}" aria-pressed="${cur === id}">${l}</button>`).join('')}</div>`;
+}
+function settingsView() {
+  const s = state.sel, h = t => `<h2 class="font-display font-extrabold text-lg mt-5 mb-2">${t}</h2>`;
+  const link = (act, id, t, sub) => `<button data-act="${act}" ${id ? `data-id="${id}"` : ''} class="w-full card p-4 text-left flex items-center justify-between mb-2"><span><b>${t}</b>${sub ? `<br><span class="text-sm text-ink/60">${sub}</span>` : ''}</span><i data-lucide="chevron-right"></i></button>`;
+  return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
+    <h1 class="font-display font-extrabold text-3xl leading-tight">Ayarlar</h1>
+    ${h('Görünüm')}${seg('theme', themeStore.get(), [['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']])}
+    ${h('Animasyonlar')}${seg('motion', motionStore.get(), [['on', 'Açık'], ['off', 'Kapalı']])}
+    ${h('Seçimim')}${link('change', '', esc(s.uniShort) + ' · ' + esc(s.cityName), 'Şehri ve üniversiteyi değiştir')}
+    ${h('Diğer')}${link('tab', 'about', 'Geri bildirim ve hakkında', 'Yanlış bilgi bildir, öneri gönder')}
+      <a href="gizlilik.html" class="w-full card p-4 flex items-center justify-between mb-2"><b>Gizlilik politikası</b><i data-lucide="chevron-right"></i></a>
+      ${link('refresh', '', 'Uygulamayı yenile', 'Eski görünüm kalırsa güncel sürümü yükler')}`;
 }
 function aboutView() {
   const pre = state.fbPrefill || {}, d = state.fbDraft;
@@ -365,7 +382,6 @@ function aboutView() {
       ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
       ${p('<a href="gizlilik.html" class="text-sea font-semibold underline">Gizlilik politikasının tam metni</a>')}
     </div>
-    ${themeCard()}
     <h2 class="font-display font-extrabold text-xl mt-5 mb-2">Geri bildirim</h2>
     <div class="card p-4">
       ${state.fbMsg ? `<p class="bg-lemon/60 rounded-lg p-2 text-sm mb-3">${esc(state.fbMsg)}</p>` : ''}
@@ -389,6 +405,7 @@ function tabContent() {
   const s = state.sel;
   if (!state.ready) return skeleton();
   if (state.tab === 'about') return aboutView();
+  if (state.tab === 'settings') return settingsView();
   if (state.tab === 'home') return `
     <section class="hero p-5 pb-9 mt-2 mb-4">
       <p class="text-white/70 text-sm relative z-10">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -425,7 +442,11 @@ function tabContent() {
 function shell() {
   return `<header class="app-header pad-x sticky top-0 z-20 bg-foam/90 backdrop-blur flex items-center justify-between pb-2">
       <span class="font-display font-extrabold text-lg">Kıbrıs Kampüs</span>
-      <button data-act="change" class="flex items-center gap-1 bg-ink text-white rounded-full pl-4 pr-3 py-1.5 text-sm font-semibold">${esc(state.sel.uniShort)}<i data-lucide="chevrons-up-down" class="w-4 h-4"></i></button>
+      <span class="flex items-center gap-1.5">
+        <button data-act="theme-toggle" class="hdr-btn" aria-label="${isDark() ? 'Açık temaya geç' : 'Koyu temaya geç'}"><i data-lucide="${isDark() ? 'sun' : 'moon'}" class="w-5 h-5"></i></button>
+        <button data-act="tab" data-id="settings" class="hdr-btn" aria-label="Ayarlar"><i data-lucide="settings" class="w-5 h-5"></i></button>
+        <button data-act="change" class="flex items-center gap-1 bg-ink text-white rounded-full pl-4 pr-3 py-1.5 text-sm font-semibold">${esc(state.sel.uniShort)}<i data-lucide="chevrons-up-down" class="w-4 h-4"></i></button>
+      </span>
     </header>
     ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? 'Canlı veri alınamadı (' + net.failed[0] + '). Örnek veri gösteriliyor.' : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
@@ -473,6 +494,9 @@ document.addEventListener('click', e => {
     case 'change': state.onboard = true; state.pickCity = null; state.openGuide = null; break;
     case 'tab': state.tab = id; state.openGuide = null; if (id === 'about') { state.fbPrefill = null; state.fbMsg = ''; state.fbDraft = null; } break;
     case 'theme': themeStore.set(id); applyTheme(); state.keep = true; break;
+    case 'theme-toggle': themeStore.set(isDark() ? 'light' : 'dark'); applyTheme(); state.keep = true; break;
+    case 'motion': motionStore.set(id); applyTheme(); state.keep = true; break;
+    case 'refresh': (async () => { try { const r = await navigator.serviceWorker.getRegistrations(); await Promise.all(r.map(x => x.unregister())); const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); } catch {} location.reload(); })(); return;
     case 'guide': state.openGuide = id; break;
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
