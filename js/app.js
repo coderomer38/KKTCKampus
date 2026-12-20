@@ -68,7 +68,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], gq: '', places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -282,16 +282,25 @@ function placesSection(g) {
     (ps.length ? brands.map(b => `<h3 class="font-semibold text-sea mt-3 mb-1">${esc(b)}</h3>` + ps.filter(p => gl(p) === b).map(placeCard).join('')).join('')
       : '<p class="text-sm text-ink/50">Bu şehir için henüz nokta eklenmedi.</p>');
 }
-function guideList() {
-  const gs = myGuides();
-  if (!gs.length) return soon('Rehber', 'Bu üniversite için henüz içerik eklenmedi.');
+const trLow = x => String(x ?? '').toLocaleLowerCase('tr');
+function guideItems() {
+  const q = trLow(state.gq).trim();
+  const gs = myGuides().filter(g => !q || trLow([g.title, g.summary, g.content].join(' ')).includes(q));
+  if (!gs.length) return `<p class="text-ink/50 text-center py-8">“${esc(state.gq)}” için rehber bulunamadı. Başka bir kelime dene.</p>`;
   const cats = [...new Set(gs.map(g => g.category))];
-  return `<h1 class="font-display font-extrabold text-3xl mt-2">Rehber</h1>` + cats.map(c =>
+  return cats.map(c =>
     `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="w-8 h-8 rounded-xl bg-sea/10 flex items-center justify-center text-base">${CAT_ICON[c] || '📌'}</span>${CATS[c] || esc(c)}</h2>` +
     gs.filter(g => g.category === c).map(g => { const p = progress(g);
       return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left card p-4 mb-3 active:scale-[.98]">
         <b class="font-display text-lg">${esc(g.title)}</b><p class="text-sm text-ink/60 mb-2">${esc(g.summary)}</p>
         ${p.total ? bar(p) + `<p class="text-xs text-ink/50 mt-1">${p.done}/${p.total} adım tamam</p>` : ''}</button>`; }).join('')).join('');
+}
+function guideList() {
+  if (!myGuides().length) return soon('Rehber', 'Bu üniversite için henüz içerik eklenmedi.');
+  return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-3">Rehber</h1>
+    <input id="gq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Rehberde ara (örn. ikamet, hat, banka)" value="${esc(state.gq || '')}"
+      class="w-full border border-ink/20 rounded-xl px-4 py-3 bg-white" aria-label="Rehberde ara">
+    <div id="glist">${guideItems()}</div>`;
 }
 function guideDetail(g) {
   const items = g.checklist_json || [], done = chk.get(g.id), p = progress(g);
@@ -327,6 +336,19 @@ async function sendFeedback() {
     done('Teşekkürler, bildirimin bize ulaştı.');
   } catch { done('Gönderilemedi, lütfen biraz sonra tekrar dene.', true); }
 }
+// ---------- Tema (otomatik / açık / koyu) ----------
+const themeStore = { get() { try { return localStorage.getItem('kk_theme') || 'auto'; } catch { return 'auto'; } }, set(v) { try { localStorage.setItem('kk_theme', v); } catch {} } };
+function applyTheme() {
+  const t = themeStore.get(), dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0b1a21' : '#0a2530');
+}
+applyTheme();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch {}
+function themeCard() {
+  const t = themeStore.get(), b = (id, l) => `<button data-act="theme" data-id="${id}" class="flex-1 rounded-xl py-2 font-semibold ${t === id ? 'bg-ink text-white' : 'bg-foam text-ink/70'}">${l}</button>`;
+  return `<h2 class="font-display font-extrabold text-xl mt-5 mb-2">Görünüm</h2><div class="card p-3 flex gap-2">${b('auto', 'Otomatik')}${b('light', 'Açık')}${b('dark', 'Koyu')}</div>`;
+}
 function aboutView() {
   const pre = state.fbPrefill || {}, d = state.fbDraft;
   const kind = d ? d.kind : (pre.kind || 'diger'), msg = d ? d.msg : '', contact = d ? d.contact : '';
@@ -343,6 +365,7 @@ function aboutView() {
       ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
       ${p('<a href="gizlilik.html" class="text-sea font-semibold underline">Gizlilik politikasının tam metni</a>')}
     </div>
+    ${themeCard()}
     <h2 class="font-display font-extrabold text-xl mt-5 mb-2">Geri bildirim</h2>
     <div class="card p-4">
       ${state.fbMsg ? `<p class="bg-lemon/60 rounded-lg p-2 text-sm mb-3">${esc(state.fbMsg)}</p>` : ''}
@@ -449,6 +472,7 @@ document.addEventListener('click', e => {
     }
     case 'change': state.onboard = true; state.pickCity = null; state.openGuide = null; break;
     case 'tab': state.tab = id; state.openGuide = null; if (id === 'about') { state.fbPrefill = null; state.fbMsg = ''; state.fbDraft = null; } break;
+    case 'theme': themeStore.set(id); applyTheme(); state.keep = true; break;
     case 'guide': state.openGuide = id; break;
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
@@ -492,3 +516,8 @@ document.addEventListener('click', e => {
   loadFx().then(() => { state.keep = true; render(); });
 })();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+document.addEventListener('input', e => {
+  if (e.target.id !== 'gq') return;
+  state.gq = e.target.value; const el = document.getElementById('glist'); if (el) el.innerHTML = guideItems();
+});
