@@ -26,7 +26,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S; try { S = JSON.parse(localStorage.getItem('kk_admin')); } catch { S = null; }
 const saveS = v => { S = v; try { v ? localStorage.setItem('kk_admin', JSON.stringify(v)) : localStorage.removeItem('kk_admin'); } catch {} };
-const ST = { table: 'home', home: null, rows: [], cities: [], unis: [], editing: null, msg: '', err: '', denied: false };
+const ST = { f: { q:'', city:'', st:'', type:'' }, table: 'home', home: null, rows: [], cities: [], unis: [], editing: null, msg: '', err: '', denied: false };
 const today = () => new Date().toLocaleDateString('sv-SE');
 const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd + n).toLocaleDateString('sv-SE'); };
 
@@ -52,7 +52,7 @@ const T = {
     REF_C, REF_U, {k:'business_name', l:'İşletme adı', req:1}, {k:'offer_text', l:'Teklif (örn. Öğrenci kimliğine %15 indirim)', req:1},
     {k:'category', l:'Kategori', t:'sel', req:1, o:[['kafe','Kafe'],['kirtasiye','Kırtasiye'],['berber','Berber'],['yurt','Yurt'],['diger','Diğer']]},
     {k:'contact_link', l:'İletişim linki (WhatsApp / Instagram)'}, {k:'is_featured', l:'Öne çıkar', t:'chk'}, {k:'expires_at', l:'Bitiş tarihi', t:'date'}]},
-  events: { label:'Etkinlikler', title:'title', ord:'starts_at.desc', sub:r => (r.starts_at || '') + ' · ' + (r.venue || '') + (r.is_published === false ? ' · TASLAK' : ''), fields:[
+  events: { label:'Etkinlikler', title:'title', ord:'starts_at.desc', sub:r => (r.starts_at || '') + ' · ' + (r.venue || '') + (r.starts_at < today() ? ' · GEÇMİŞ' : '') + (r.is_published === false ? ' · TASLAK' : ''), fields:[
     REF_C, REF_U, {k:'title', l:'Etkinlik adı', req:1},
     {k:'category', l:'Tür', t:'sel', req:1, o:[['konser','Konser'],['tiyatro','Tiyatro'],['kulup','Kulüp etkinliği'],['spor','Spor'],['diger','Diğer']]},
     {k:'organizer', l:'Düzenleyen (kulüp, kurum)'}, {k:'description', l:'Kısa açıklama (en çok 600 karakter)'},
@@ -109,17 +109,44 @@ function fieldHtml(f, v) {
   return `<div class="mb-3">${lab}${inp}</div>`;
 }
 function formView() {
-  const row = ST.editing.id ? ST.editing : null, t = T[ST.table];
-  return `<form id="rec" class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-4">${row ? 'Düzenle' : 'Yeni ekle'}</h2>
+  const row = (ST.editing.id || ST.editing._dup) ? ST.editing : null, t = T[ST.table];
+  return `<form id="rec" class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-4">${ST.editing.id ? 'Düzenle' : ST.editing._dup ? 'Kopya (yeni kayıt olarak kaydedilir)' : 'Yeni ekle'}</h2>
     ${t.fields.map(f => fieldHtml(f, row ? row[f.k] : f.def === 'today' ? today() : f.def ?? (f.t === 'num' ? 0 : ''))).join('')}
     <div class="flex gap-2 mt-4"><button class="btn" type="submit">Kaydet</button><button class="btn2" type="button" data-act="cancel">Vazgeç</button></div></form>`;
 }
+const trl = s => String(s ?? '').toLocaleLowerCase('tr');
+const hasPub = t => t.fields.some(f => f.k === 'is_published');
+function filteredRows() {
+  const t = T[ST.table], f = ST.f, q = trl(f.q).trim();
+  return ST.rows.filter(r => {
+    if (q && !trl([r[t.title], t.sub(r), r.brand, r.address, r.phone, r.description].join(' ')).includes(q)) return false;
+    if (f.city && r.city_id !== f.city) return false;
+    if (f.type && r.type !== f.type) return false;
+    if (f.st === 'pub' && r.is_published === false) return false;
+    if (f.st === 'draft' && r.is_published !== false) return false;
+    return true;
+  });
+}
+function listBody() {
+  const t = T[ST.table], rows = filteredRows(), cn = {}; ST.cities.forEach(c => cn[c.id] = c.name);
+  const drafts = hasPub(t) ? rows.filter(r => r.is_published === false) : [];
+  const pubBtn = r => hasPub(t) ? `<button class="btn2" data-act="toggle-pub" data-id="${r.id}">${r.is_published === false ? 'Yayına al' : 'Taslağa al'}</button>` : '';
+  return `<p class="text-sm text-ink/60 mb-2">${rows.length} kayıt${ST.rows.length !== rows.length ? ' (toplam ' + ST.rows.length + ')' : ''}
+    ${drafts.length ? ` <button class="underline ml-2 font-semibold" data-act="pub-all">Listedeki ${drafts.length} taslağı yayına al</button>` : ''}</p>` +
+  (rows.length ? rows.map(r => `<div class="flex items-center justify-between gap-3 bg-white rounded-xl p-3 mb-2 ${r.is_published === false ? 'border-l-4 border-lemon' : ''}">
+    <div class="min-w-0"><b class="block truncate">${esc(r[t.title])}</b><span class="text-xs text-ink/50">${esc(t.sub(r))}${r.city_id && cn[r.city_id] ? ' · ' + esc(cn[r.city_id]) : ''}</span></div>
+    <div class="flex flex-wrap gap-2 justify-end shrink-0">${pubBtn(r)}<button class="btn2" data-act="edit" data-id="${r.id}">Düzenle</button><button class="btn2" data-act="dup" data-id="${r.id}">Kopyala</button><button class="btn2 text-red-700" data-act="del" data-id="${r.id}">Sil</button></div></div>`).join('')
+    : '<p class="text-ink/50 py-6 text-center">Kayıt bulunamadı.</p>');
+}
 function listView() {
-  const t = T[ST.table];
-  return (ST.rows.length ? ST.rows.map(r => `<div class="flex items-center justify-between gap-3 bg-white rounded-xl p-3 mb-2">
-    <div class="min-w-0"><b class="block truncate">${esc(r[t.title])}</b><span class="text-xs text-ink/50">${esc(t.sub(r))}</span></div>
-    <div class="flex gap-2 shrink-0"><button class="btn2" data-act="edit" data-id="${r.id}">Düzenle</button><button class="btn2 text-red-700" data-act="del" data-id="${r.id}">Sil</button></div></div>`).join('')
-    : '<p class="text-ink/50 py-6 text-center">Henüz kayıt yok.</p>');
+  const t = T[ST.table], f = ST.f, typeF = t.fields.find(x => x.k === 'type' && x.t === 'sel'), hasCity = t.fields.some(x => x.k === 'city_id');
+  const sel = (id, v, opts) => `<select id="${id}" class="inp" style="width:auto">${opts.map(([a, b]) => `<option value="${a}" ${v === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  return `<div class="flex flex-wrap gap-2 mb-3">
+    <input id="lf_q" class="inp" style="flex:1;min-width:10rem" placeholder="Ara (ad, adres, telefon...)" value="${esc(f.q)}">
+    ${hasCity ? sel('lf_city', f.city, [['', 'Tüm şehirler'], ...ST.cities.map(c => [c.id, esc(c.name)])]) : ''}
+    ${typeF ? sel('lf_type', f.type, [['', 'Tüm türler'], ...typeF.o]) : ''}
+    ${hasPub(t) ? sel('lf_st', f.st, [['', 'Yayında + taslak'], ['pub', 'Yalnız yayında'], ['draft', 'Yalnız taslak']]) : ''}</div>
+    <div id="listbox">${listBody()}</div>`;
 }
 function render() {
   const a = $('app');
@@ -372,8 +399,10 @@ function collect() {
     else if (f.t === 'dec') v = el.value.trim() === '' ? null : parseFloat(el.value);
     else { v = el.value.trim(); if (!v) v = null; }
     if (f.req && (v === null || v === '')) throw new Error(f.l + ' zorunlu.');
+    if (f.t === 'date' && v) { const y = +String(v).slice(0, 4); if (!(y >= 2020 && y <= 2100)) throw new Error(f.l + ' hatalı görünüyor (' + v + '). Yılı kontrol et.'); }
     p[f.k] = v;
   }
+  if (ST.table === 'events' && !ST.editing.id && p.starts_at < today()) throw new Error('Etkinlik tarihi geçmişte (' + p.starts_at + '). Uygulamada gösterilmez. Tarihi düzelt.');
   return p;
 }
 async function run(fn) {
@@ -384,10 +413,16 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
+    case 'tab': ST.table = id; ST.f = { q:'', city:'', st:'', type:'' }; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
     case 'new': ST.editing = {}; return render();
     case 'edit': ST.editing = ST.rows.find(r => r.id === id); return render();
     case 'cancel': ST.editing = null; return render();
+    case 'dup': { const r = ST.rows.find(x => x.id === id); if (!r) return; const c = { ...r, _dup: true }; delete c.id; delete c.created_at; ST.editing = c; return render(); }
+    case 'toggle-pub': { const r = ST.rows.find(x => x.id === id); if (!r) return;
+      return run(async () => { await rest(`${ST.table}?id=eq.${id}`, { method:'PATCH', body: JSON.stringify({ is_published: r.is_published === false }) }); await load(); ST.msg = r.is_published === false ? 'Yayına alındı.' : 'Taslağa alındı.'; }); }
+    case 'pub-all': { const ids = filteredRows().filter(r => r.is_published === false).map(r => r.id);
+      if (!ids.length || !confirm(ids.length + ' taslak yayına alınsın mı? Önce içeriğin doğruluğundan emin ol.')) return;
+      return run(async () => { for (let i = 0; i < ids.length; i += 50) await rest(`${ST.table}?id=in.(${ids.slice(i, i + 50).join(',')})`, { method:'PATCH', body: JSON.stringify({ is_published: true }) }); await load(); ST.msg = ids.length + ' kayıt yayına alındı.'; }); }
     case 'logout': saveS(null); ST.err = ''; return render();
     case 'dir-save': ST.bulk.city = $('b_city').value; ST.bulk.text = $('b_text').value; return run(async () => {
       const b = ST.bulk; if (!b.city) throw new Error('Şehir seç.');
@@ -471,10 +506,13 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'lf_q') { ST.f.q = e.target.value; $('listbox').innerHTML = listBody(); return; }
   if (e.target.id !== 'd_q') return; const q = e.target.value.toLowerCase();
   document.querySelectorAll('[data-pname]').forEach(el => { el.style.display = el.dataset.pname.includes(q) ? '' : 'none'; });
 });
 document.addEventListener('change', e => {
+  const m = { lf_city: 'city', lf_type: 'type', lf_st: 'st' }[e.target.id];
+  if (m) { ST.f[m] = e.target.value; $('listbox').innerHTML = listBody(); return; }
   if (e.target.id === 'd_city' || e.target.id === 'd_date') { ST.duty.city = $('d_city').value; ST.duty.date = $('d_date').value || today(); run(loadDuty); }
 });
 
