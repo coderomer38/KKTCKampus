@@ -64,7 +64,7 @@ tailwind.config = { theme: { extend: {
   .glow { animation:glow 3s ease-in-out infinite; }
   @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(243,212,59,0), 0 6px 16px rgba(10,37,48,.05); } 50% { box-shadow:0 0 14px 2px rgba(243,212,59,.55), 0 6px 16px rgba(10,37,48,.05); } }
   /* Okunabilirlik: açık tema gri tonları (WCAG AA) */
-  html .text-ink\/40 { color:rgba(10,37,48,.62); } html .text-ink\/50 { color:rgba(10,37,48,.66); }
+  html .text-ink\/40 { color:rgba(10,37,48,.65); } html .text-ink\/50 { color:rgba(10,37,48,.66); }
   html .text-ink\/60 { color:rgba(10,37,48,.72); } html .text-ink\/70 { color:rgba(10,37,48,.8); }
   html .text-sea { color:#0b6e7b; }
   /* Sarı üzerinde her zaman koyu yazı */
@@ -72,6 +72,10 @@ tailwind.config = { theme: { extend: {
   .bg-lemon .bg-ink { background:#0a2530; color:#fff !important; }
   .hover\:bg-lemon:hover, .hover\:bg-lemon:hover * { color:#0a2530 !important; }
   .hdr-btn { width:2.25rem; height:2.25rem; border-radius:9999px; display:inline-flex; align-items:center; justify-content:center; color:#0a2530; background:rgba(10,37,48,.07); }
+  /* Dokunma alanları en az 44 px; üstteki yuvarlak düğmelerin görünümü aynı kalır, alanı genişler */
+  main button, main a, main select, main input, header button:not(.hdr-btn) { min-height:44px; }
+  main button { min-width:44px; }
+  .hdr-btn { position:relative; } .hdr-btn::after { content:""; position:absolute; inset:-4px; }
   .hdr-btn:active { transform:scale(.92); }
   /* Koyu tema */
   html.dark, html.dark body { background:#0b1a21; color:#e6f0ef; color-scheme:dark; }
