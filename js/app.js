@@ -173,6 +173,15 @@ function myPlaces(types) {
   const s = state.sel;
   return state.places.filter(p => types.includes(p.type) && (!p.city_id || p.city_id === s.cityId) && (!p.university_id || p.university_id === s.uniId));
 }
+// Seçili şehir ya da üniversiteye özel hiçbir içerik yoksa boş ekran yerine durumu söyle
+function localSoonCard() {
+  const s = state.sel;
+  const local = x => x && (x.city_id === s.cityId || x.university_id === s.uniId);
+  if ([state.guides, state.places, state.deals, state.events, state.duty.map(x => x.pharmacy)].some(list => list.some(local))) return '';
+  return `<section class="card p-4"><b>${esc(s.cityName)} için içerik hazırlanıyor</b>
+    <p class="text-sm text-ink/60 mb-2">Genel bilgiler ve acil numaralar hazır. Bildiğin bir mekân ya da bilgi varsa bize gönder.</p>
+    <button data-act="suggest" class="${pill}">Öneri gönder</button></section>`;
+}
 function featuredHome() {
   const f = myPlaces(['food', 'shopping', 'housing', 'other']).filter(isFeat).sort((a, b) => a._r - b._r).slice(0, 3);
   if (!f.length) return '';
@@ -429,6 +438,7 @@ function tabContent() {
     </section>
     <div class="space-y-3">
       ${installCard()}
+      ${localSoonCard()}
       ${fxCard()}
       ${pharmacyCard()}
       ${featuredHome()}
@@ -512,6 +522,7 @@ document.addEventListener('click', e => {
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'fb-send': sendFeedback(); return;
+    case 'suggest': state.fbPrefill = { kind: 'oneri', ref: 'Şehir içeriği: ' + state.sel.cityName }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'evapply': state.fbPrefill = { kind: 'oneri', ref: EV_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about';
       render(); document.getElementById('fb_kind').scrollIntoView({ block: 'center' }); return;
     case 'mekf': state.mekFilter = id; state.keep = true; break;
