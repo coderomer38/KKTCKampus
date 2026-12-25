@@ -162,11 +162,11 @@ function dealCard(d) {
     ${d.is_featured ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5">Öne çıkan</span>' : ''}
     <b class="block font-display text-lg mt-1">${esc(d.business_name)}</b><p>${esc(d.offer_text)}</p>
     <div class="flex items-center justify-between mt-2"><span class="text-xs text-ink/50">${DEAL_CATS[d.category] || ''}${d.expires_at ? ' · ' + trDate(d.expires_at) + ' tarihine kadar' : ''}</span>
-    ${u ? `<a href="${esc(u)}" data-track="deal:${esc(d.id)}:contact" target="_blank" rel="noopener" class="text-sea font-semibold">İletişim</a>` : ''}</div></div>`;
+    ${u ? `<a href="${esc(u)}" data-track="deal:${esc(d.id)}:contact" target="_blank" rel="noopener" class="inline-flex items-center text-sea font-semibold">İletişim</a>` : ''}</div></div>`;
 }
 function dealsHome() {
   const ds = myDeals().slice(0, 2); if (!ds.length) return '';
-  return `<section><div class="flex justify-between items-end mb-2 mt-2"><h2 class="font-display font-extrabold text-xl">Öğrenci fırsatları</h2>
+  return `<section><div class="flex justify-between items-center mb-1 mt-2"><h2 class="font-display font-extrabold text-xl">Öğrenci fırsatları</h2>
     <button data-act="tab" data-id="deals" class="text-sea font-semibold text-sm">Tümü</button></div>${ds.map(dealCard).join('')}</section>`;
 }
 function myPlaces(types) {
@@ -176,7 +176,7 @@ function myPlaces(types) {
 function featuredHome() {
   const f = myPlaces(['food', 'shopping', 'housing', 'other']).filter(isFeat).sort((a, b) => a._r - b._r).slice(0, 3);
   if (!f.length) return '';
-  return `<section><div class="flex justify-between items-end mb-2 mt-2"><h2 class="font-display font-extrabold text-xl">Öne çıkan mekânlar</h2>
+  return `<section><div class="flex justify-between items-center mb-1 mt-2"><h2 class="font-display font-extrabold text-xl">Öne çıkan mekânlar</h2>
     <button data-act="tab" data-id="mekan" class="text-sea font-semibold text-sm">Tümü</button></div>${f.map(p => placeCard(p, PLACE_LABELS[p.type])).join('')}</section>`;
 }
 function mekanView() {
@@ -204,11 +204,11 @@ function eventCard(e) {
     <p class="text-sm text-ink/70">${trDate(e.starts_at)}${e.start_time ? ' · ' + esc(e.start_time) : ''}${e.venue ? ' · ' + esc(e.venue) : ''}</p>
     ${e.organizer ? `<p class="text-xs text-ink/50">Düzenleyen: ${esc(e.organizer)}</p>` : ''}
     ${e.description ? `<p class="mt-1">${esc(e.description)}</p>` : ''}
-    ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="text-sea font-semibold inline-block mt-2">Detay / bilet</a>` : ''}</div>`;
+    ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="text-sea font-semibold inline-flex items-center mt-1">Detay / bilet</a>` : ''}</div>`;
 }
 function eventsHome() {
   const es = myEvents().slice(0, 2); if (!es.length) return '';
-  return `<section><div class="flex justify-between items-end mb-2 mt-2"><h2 class="font-display font-extrabold text-xl">Yaklaşan etkinlikler</h2>
+  return `<section><div class="flex justify-between items-center mb-1 mt-2"><h2 class="font-display font-extrabold text-xl">Yaklaşan etkinlikler</h2>
     <button data-act="tab" data-id="events" class="text-sea font-semibold text-sm">Tümü</button></div>${es.map(eventCard).join('')}</section>`;
 }
 function eventsView() {
@@ -289,10 +289,11 @@ function placesSection(g) {
     (ps.length ? brands.map(b => `<h3 class="font-semibold text-sea mt-3 mb-1">${esc(b)}</h3>` + ps.filter(p => gl(p) === b).map(placeCard).join('')).join('')
       : '<p class="text-sm text-ink/50">Bu şehir için henüz nokta eklenmedi.</p>');
 }
-const trLow = x => String(x ?? '').toLocaleLowerCase('tr');
+// Arama için sadeleştirme: “ogrenci” yazınca “öğrenci”, “resmi” yazınca “resmî” bulunur
+const fold = x => String(x ?? '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function guideItems() {
-  const q = trLow(state.gq).trim();
-  const gs = myGuides().filter(g => !q || trLow([g.title, g.summary, g.content].join(' ')).includes(q));
+  const q = fold(state.gq).trim();
+  const gs = myGuides().filter(g => !q || fold([g.title, g.summary, g.content].join(' ')).includes(q));
   if (!gs.length) return `<p class="text-ink/50 text-center py-8">“${esc(state.gq)}” için rehber bulunamadı. Başka bir kelime dene.</p>`;
   const cats = [...new Set(gs.map(g => g.category))];
   return cats.map(c =>
