@@ -71,7 +71,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], gq: '', places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], gq: '', uq: '', places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -85,18 +85,27 @@ function row(label, sub, active, act, id) {
   </button>`;
 }
 
+// Şehirdeki üniversiteler; arama kısa ve tam adda, Türkçe karaktersiz de çalışır
+const cityUnis = () => state.unis.filter(u => u.city_id === state.pickCity.id);
+function uniItems() {
+  const q = fold(state.uq).trim();
+  const us = cityUnis().filter(u => !q || fold(u.short_name + ' ' + u.name).includes(q));
+  return us.length ? us.map(u => row(u.short_name, u.name, u.is_active, 'uni', u.id)).join('')
+    : `<p class="text-white/70 text-center py-6">“${esc(state.uq)}” için üniversite bulunamadı.</p>`;
+}
 function onboardView() {
   if (!state.ready) return `<main class="min-h-screen bg-ink px-6 safe-top"><div class="skel h-5 w-28 mb-4" style="opacity:.2"></div><div class="skel h-24 mb-6" style="opacity:.2"></div><div class="skel h-16 mb-3" style="opacity:.2"></div><div class="skel h-16 mb-3" style="opacity:.2"></div></main>`;
   const step2 = !!state.pickCity;
-  const list = step2
-    ? state.unis.filter(u => u.city_id === state.pickCity.id).map(u => row(u.short_name, u.name, u.is_active, 'uni', u.id)).join('')
-    : state.cities.map(c => row(c.name, '', c.is_active, 'city', c.id)).join('');
+  const list = step2 ? uniItems() : state.cities.map(c => row(c.name, '', c.is_active, 'city', c.id)).join('');
+  // Kısa listede arama kutusu gereksiz
+  const search = step2 && cityUnis().length > 4
+    ? `<input id="uq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Üniversite ara" value="${esc(state.uq)}" class="w-full rounded-2xl px-5 py-3 mb-3 bg-white text-ink" aria-label="Üniversite ara">` : '';
   return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10">
     <div class="rounded-3xl overflow-hidden mb-5 h-44"><img src="img/onboarding.webp" alt="" class="ob-img w-full h-44 object-cover" style="object-position:50% 42%" decoding="async" onerror="this.parentNode.remove()"></div>
     <p class="text-lemon font-semibold mb-2">Kıbrıs Kampüs</p>
     <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?'}</h1>
     <p class="text-white/60 mb-8">${step2 ? 'Rehber ve fırsatları üniversitene göre göstereceğiz.' : 'Seçimini istediğin zaman değiştirebilirsin.'}</p>
-    <div class="text-ink">${list}</div>
+    ${search}<div id="ulist" class="text-ink">${list}</div>
     ${step2 ? `<button data-act="back" class="mt-2 text-white/70 underline">Şehri değiştir</button>` : ''}
   </main>`;
 }
@@ -505,7 +514,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'city': state.pickCity = state.cities.find(c => c.id === id); break;
+    case 'city': state.pickCity = state.cities.find(c => c.id === id); state.uq = ''; break;
     case 'back': state.pickCity = null; break;
     case 'uni': {
       const u = state.unis.find(x => x.id === id);
@@ -566,6 +575,7 @@ document.addEventListener('click', e => {
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'uq') { state.uq = e.target.value; const l = document.getElementById('ulist'); if (l) { l.innerHTML = uniItems(); icons(); } return; }
   if (e.target.id !== 'gq') return;
   state.gq = e.target.value; const el = document.getElementById('glist'); if (el) el.innerHTML = guideItems();
 });
