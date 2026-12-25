@@ -483,6 +483,7 @@ function render() {
   state._anim = vk !== state._vk; state._vk = vk;
   state._load = !!state.ready && !state._wasReady; state._wasReady = !!state.ready;
   const ti = TABS.findIndex(t => t.id === state.tab); state._dx = (ti >= 0 && state._ti >= 0 && ti < state._ti) ? -18 : 18; state._ti = ti;
+  document.documentElement.dataset.city = state.sel ? citySlug(state.sel.cityName) : '';
   document.getElementById('app').innerHTML = (!state.sel || state.onboard) ? onboardView() : shell();
   icons(); countUp();
   if (!state.keep) window.scrollTo(0, 0);

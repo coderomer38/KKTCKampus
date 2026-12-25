@@ -35,9 +35,15 @@ tailwind.config = { theme: { extend: {
   .pad-x { padding-left:max(1.25rem, env(safe-area-inset-left, 0px)); padding-right:max(1.25rem, env(safe-area-inset-right, 0px)); }
   .safe-top { padding-top:calc(env(safe-area-inset-top, 0px) + 3.5rem); }
   .card { background:#fff; border-radius:1rem; box-shadow:0 1px 2px rgba(10,37,48,.06), 0 6px 16px rgba(10,37,48,.05); }
-  .hero { position:relative; overflow:hidden; color:#fff; border-radius:1.5rem; background:linear-gradient(135deg,#0a2530 0%,#0b5560 55%,#0e7c8a 100%); }
+  .hero { position:relative; overflow:hidden; color:#fff; border-radius:1.5rem; background:linear-gradient(135deg,#0a2530 0%,var(--city-mid) 55%,var(--city) 100%); }
   .hero::before { content:""; position:absolute; right:-36px; top:-36px; width:130px; height:130px; border-radius:50%; background:rgba(243,212,59,.9); }
   .hero::after { content:""; position:absolute; left:-20px; right:-20px; bottom:-26px; height:70px; border-radius:50% 50% 0 0; background:rgba(255,255,255,.07); }
+  /* Şehre göre renk: hero ve sayfanın üst zemini */
+  :root { --city-mid:#0b5560; --city:#0e7c8a; }
+  html[data-city="gazimagusa"] { --city-mid:#12466b; --city:#1d6a9c; }
+  html[data-city="girne"] { --city-mid:#0d5545; --city:#147a5c; }
+  .app-header { background-image:linear-gradient(color-mix(in srgb,var(--city) 13%,transparent),color-mix(in srgb,var(--city) 13%,transparent)); }
+  #app main.pad-x { display:flow-root; background-image:linear-gradient(color-mix(in srgb,var(--city) 13%,transparent),transparent 320px); }
   .view-in { animation:viewIn .28s ease-out; }
   @keyframes viewIn { from { opacity:0; transform:translateX(var(--dx,0px)); } to { opacity:1; transform:none; } }
   .skel { background:linear-gradient(90deg,#dfe9e9 25%,#f1f6f6 40%,#dfe9e9 60%); background-size:300% 100%; animation:sh 1.4s infinite; border-radius:1rem; }
