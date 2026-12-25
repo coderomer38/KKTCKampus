@@ -190,6 +190,7 @@ function mekanView() {
     ${list.map(p => placeCard(p, T2[p.type])).join('')}
     <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>`;
 }
+const EV_REF = 'Etkinlik başvurusu';
 const EV_CATS = { konser: 'Konser', tiyatro: 'Tiyatro', kulup: 'Kulüp', spor: 'Spor', diger: 'Diğer' };
 function myEvents() {
   const s = state.sel, t = today();
@@ -216,7 +217,8 @@ function eventsView() {
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
     <h1 class="font-display font-extrabold text-3xl mb-1">Etkinlikler</h1><p class="text-ink/60 mb-4">Konser, tiyatro ve kulüp etkinlikleri. Tarih ve saat değişebilir, katılmadan önce düzenleyiciden teyit et.</p>` +
     (es.length ? es.map(eventCard).join('') : soon('Yaklaşan etkinlik yok', 'Yeni etkinlikler eklendikçe burada görünecek.', 'bos-etkinlik')) +
-    `<p class="text-xs text-ink/40 mt-2">Kulübün etkinliğini eklemek istersen “Geri bildirim ve hakkında” bölümünden bize yaz.</p>`;
+    `<div class="card p-4 mt-3"><b>Kulübünün etkinliği mi var?</b><p class="text-sm text-ink/60 mb-2">Bilgileri gönder, kontrol edip listeye ekleyelim.</p>
+    <button data-act="evapply" class="${pill}">Etkinlik bildir</button></div>`;
 }
 function dealsView() {
   const ds = myDeals();
@@ -380,8 +382,8 @@ function aboutView() {
     <h1 class="font-display font-extrabold text-3xl leading-tight mb-3">Hakkında ve gizlilik</h1>
     <div class="leading-relaxed text-[15px]">
       ${p('<b>Kıbrıs Kampüs</b>, KKTC’de okuyan öğrenciler için hazırlanmış bağımsız bir rehberdir. Resmî bir kurum değildir.')}
-      ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Seçtiğin şehir ve üniversite ile kontrol listesi ilerlemen yalnızca bu cihazın tarayıcısında saklanır.')}
-      ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Kayıtta ad, e-posta, telefon veya konum bilgisi bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
+      ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Üniversite seçimin ve kontrol listesi ilerlemen bu cihazın tarayıcısında kalır. Seçtiğin şehir, anonim sayaç ve geri bildirim kayıtlarına eklenir.')}
+      ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Kayıtta seçili şehrin bulunur; ad, e-posta, telefon veya cihaz konumu bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
       ${p('<b>Dış servisler.</b> Döviz kuru bir dış servisten alınır. Harita ve iletişim bağlantıları Google Haritalar, WhatsApp, Instagram gibi dış sitelere gider, oradaki gizlilik kuralları o sitelere aittir.')}
       ${p('<b>Bilgi doğruluğu.</b> Rehberler ve listeler bilgilendirme amaçlıdır. Kurallar, ücretler ve saatler değişebilir. İşlem öncesi resmî kaynaktan doğrula. Yanlış bir şey görürsen aşağıdan bildir.')}
       ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
@@ -394,7 +396,7 @@ function aboutView() {
       <label class="block text-sm font-semibold mb-1" for="fb_kind">Tür</label>
       <select id="fb_kind" class="w-full border border-ink/20 rounded-xl p-2 mb-3 bg-white">${opt('hata', 'Yanlış bilgi bildir')}${opt('oneri', 'Öneri')}${opt('diger', 'Diğer')}</select>
       <label class="block text-sm font-semibold mb-1" for="fb_msg">Mesajın</label>
-      <textarea id="fb_msg" rows="5" maxlength="1000" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
+      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı, tarihi, saati, yeri ve düzenleyen' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
       <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim (isteğe bağlı)</label>
       <input id="fb_contact" maxlength="200" class="w-full border border-ink/20 rounded-xl p-2 mb-1" value="${esc(contact)}" placeholder="E-posta veya telefon">
       <p class="text-xs text-ink/40 mb-3">Yazarsan yalnızca sana dönmek için kullanırız.</p>
@@ -509,6 +511,8 @@ document.addEventListener('click', e => {
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'fb-send': sendFeedback(); return;
+    case 'evapply': state.fbPrefill = { kind: 'oneri', ref: EV_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about';
+      render(); document.getElementById('fb_kind').scrollIntoView({ block: 'center' }); return;
     case 'mekf': state.mekFilter = id; state.keep = true; break;
     case 'install': if (installEvt) { installEvt.prompt(); installEvt = null; } state.keep = true; break;
     case 'hideinstall': try { localStorage.setItem('kk_inst', '1'); } catch {} state.keep = true; break;
