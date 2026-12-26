@@ -240,6 +240,9 @@ const BIZ_REF = 'İşletme başvurusu';
 const bizApply = () => `<div class="card p-4 mt-4"><b class="font-display text-lg">İşletmen burada yok mu?</b>
   <p class="text-sm text-ink/60 my-1">Başvur, uygun bulursak listeye ekleyelim. Alkol veya şans oyunu sunan işletmeler listelenmez.</p>
   <button data-act="bizapply" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold mt-1">İşletmeni ekle</button></div>`;
+const evApply = () => `<div class="card p-4 mt-3 mb-3"><b class="font-display text-lg">Konser, tiyatro ya da etkinlik mi düzenliyorsun?</b>
+  <p class="text-sm text-ink/60 my-1">Başvur, uygun bulursak listeye ekleyelim. Alkol veya şans oyunu içeren etkinlikler listelenmez.</p>
+  <button data-act="evapply" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold mt-1">Etkinliğini ekle</button></div>`;
 const EV_CATS = { konser: 'Konser', tiyatro: 'Tiyatro', kulup: 'Kulüp', spor: 'Spor', diger: 'Diğer' };
 function myEvents() {
   const s = state.sel, t = today();
@@ -257,17 +260,16 @@ function eventCard(e) {
     ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="text-sea font-semibold inline-flex items-center mt-1">Detay / bilet</a>` : ''}</div>`;
 }
 function eventsHome() {
-  const es = myEvents().slice(0, 2); if (!es.length) return '';
+  const es = myEvents().slice(0, 2);
   return `<section><div class="flex justify-between items-center mb-1 mt-2"><h2 class="font-display font-extrabold text-xl">Yaklaşan etkinlikler</h2>
-    <button data-act="tab" data-id="events" class="text-sea font-semibold text-sm">Tümü</button></div>${es.map(eventCard).join('')}</section>`;
+    <button data-act="tab" data-id="events" class="text-sea font-semibold text-sm">Tümü</button></div>${es.length ? es.map(eventCard).join('') : '<p class="text-sm text-ink/50">Şu an yaklaşan etkinlik yok.</p>'}${evApply()}</section>`;
 }
 function eventsView() {
   const es = myEvents();
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
     <h1 class="font-display font-extrabold text-3xl mb-1">Etkinlikler</h1><p class="text-ink/60 mb-4">Konser, tiyatro ve kulüp etkinlikleri. Tarih ve saat değişebilir, katılmadan önce düzenleyiciden teyit et.</p>` +
     (es.length ? es.map(eventCard).join('') : soon('Yaklaşan etkinlik yok', 'Yeni etkinlikler eklendikçe burada görünecek.', 'bos-etkinlik')) +
-    `<div class="card p-4 mt-3"><b>Kulübünün etkinliği mi var?</b><p class="text-sm text-ink/60 mb-2">Bilgileri gönder, kontrol edip listeye ekleyelim.</p>
-    <button data-act="evapply" class="${pill}">Etkinlik bildir</button></div>`;
+    evApply();
 }
 function dealsView() {
   const ds = myDeals();
@@ -383,6 +385,7 @@ async function sendFeedback() {
   const done = (m, keep) => { state.fbMsg = m; state.fbDraft = keep ? { kind, msg, contact } : null; if (!keep) state.fbPrefill = null; state.keep = true; render(); };
   if (v('fb_hp')) return done('Teşekkürler, bildirimin bize ulaştı.');          // bot tuzağı
   if (msg.length < 5) return done('Lütfen biraz daha ayrıntı yaz.', true);
+  if (ref === EV_REF && contact.length < 5) return done('Sana dönebilmemiz için telefon ya da e-posta yaz.', true);
   if (!LIVE) return done('Şu an örnek veriyle çalışıyor, gönderilemedi.', true);
   try { if (Date.now() - (+localStorage.getItem('kk_fb') || 0) < 60000) return done('Lütfen bir dakika sonra tekrar dene.', true); } catch {}
   const key = C.SUPABASE_ANON_KEY.trim();
@@ -392,7 +395,7 @@ async function sendFeedback() {
       body: JSON.stringify({ kind, message: msg.slice(0, 1000), contact: contact.slice(0, 200) || null, page: ref ? ref.slice(0, 200) : null, city_id: state.sel ? state.sel.cityId : null }) });
     if (!r.ok) throw new Error(r.status);
     try { localStorage.setItem('kk_fb', String(Date.now())); } catch {}
-    done('Teşekkürler, bildirimin bize ulaştı.');
+    done(ref === EV_REF ? 'Başvurun ulaştı. İnceleyip sana dönüş yapacağız.' : 'Teşekkürler, bildirimin bize ulaştı.');
   } catch { done('Gönderilemedi, lütfen biraz sonra tekrar dene.', true); }
 }
 // ---------- Tema ve hareket ayarları ----------
@@ -445,8 +448,8 @@ function aboutView() {
       <label class="block text-sm font-semibold mb-1" for="fb_kind">Tür</label>
       <select id="fb_kind" class="w-full border border-ink/20 rounded-xl p-2 mb-3 bg-white">${opt('hata', 'Yanlış bilgi bildir')}${opt('oneri', 'Öneri')}${opt('diger', 'Diğer')}</select>
       <label class="block text-sm font-semibold mb-1" for="fb_msg">Mesajın</label>
-      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı, tarihi, saati, yeri ve düzenleyen' : pre.ref === BIZ_REF ? 'İşletmenin adı, adresi, telefonu, çalışma saatleri ve ne sattığı' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
-      <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim (isteğe bağlı)</label>
+      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı ve türü (konser, tiyatro…), tarihi, saati, yeri, düzenleyen ve bilet/detay bağlantısı' : pre.ref === BIZ_REF ? 'İşletmenin adı, adresi, telefonu, çalışma saatleri ve ne sattığı' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
+      <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim ${pre.ref === EV_REF ? '(zorunlu)' : '(isteğe bağlı)'}</label>
       <input id="fb_contact" maxlength="200" class="w-full border border-ink/20 rounded-xl p-2 mb-1" value="${esc(contact)}" placeholder="E-posta veya telefon">
       <p class="text-xs text-ink/40 mb-3">Yazarsan yalnızca sana dönmek için kullanırız.</p>
       <input id="fb_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
