@@ -408,7 +408,8 @@ function yorumView() {
   const b = (act, id, l, cls = 'btn2') => `<button class="${cls}" data-act="${act}" data-id="${id}">${l}</button>`;
   return `<div class="mb-5"><h2 class="text-xl mb-1">Yorumlar</h2>
     <p class="text-sm text-ink/60 mb-3">Düşük puan ret sebebi değildir. Yalnızca hakaret, kişisel bilgi, kanıtlanamaz ağır suçlama, reklam ve alakasız metni reddet.</p>
-    <div class="flex flex-wrap gap-2 mb-3">${fl.map(([k, l]) => b('y-filter', k, l, ST.yf === k ? 'btn' : 'btn2')).join('')}</div>` + (r.length ? r.map(x => `<div class="bg-white rounded-xl p-4 mb-2">
+    <div class="flex flex-wrap gap-2 mb-3">${fl.map(([k, l]) => b('y-filter', k, l, ST.yf === k ? 'btn' : 'btn2')).join('')}</div>
+    ${ST.yf === 'bekliyor' && r.length > 1 ? `<button class="btn2 text-red-700 mb-3" data-act="y-no-all">Listelenen ${r.length} yorumun hepsini reddet (spam için)</button>` : ''}` + (r.length ? r.map(x => `<div class="bg-white rounded-xl p-4 mb-2">
     <div class="flex justify-between gap-3 text-xs text-ink/50 mb-1"><span><b>${esc(x.place ? x.place.name : '')}</b> · ${'★'.repeat(x.rating)} (${x.rating})</span><span>${new Date(x.created_at).toLocaleString('tr-TR')}</span></div>
     <p class="whitespace-pre-wrap break-words">${esc(x.comment)}</p>
     ${x.reports.length ? `<p class="text-sm text-red-700 mt-1">${x.reports.length} şikâyet: ${x.reports.map(p => REASON[p.reason] + (p.target === 'yazar' ? ' (yazar)' : '')).join(', ')}</p>` : ''}
@@ -527,6 +528,9 @@ document.addEventListener('click', e => {
       const ok = b.dataset.act === 'y-ok';
       await rest(`place_reviews?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status: ok ? 'onayli' : 'red' }) });
       await loadYorum(); ST.msg = ok ? 'Yayına alındı.' : 'Reddedildi.'; });
+    case 'y-no-all': { const ids = (ST.yorum || []).map(x => x.id);
+      if (!ids.length || !confirm(ids.length + ' bekleyen yorumun hepsi reddedilsin mi?')) return;
+      return run(async () => { for (let i = 0; i < ids.length; i += 50) await rest(`place_reviews?id=in.(${ids.slice(i, i + 50).join(',')})`, { method: 'PATCH', body: JSON.stringify({ status: 'red' }) }); await loadYorum(); ST.msg = ids.length + ' yorum reddedildi.'; }); }
     case 'y-clear': return run(async () => { await rest(`review_reports?review_id=eq.${id}`, { method: 'DELETE' }); await loadYorum(); ST.msg = 'Şikâyet kapatıldı.'; });
     case 'y-del': if (!confirm('Bu yorum kalıcı olarak silinsin mi?')) return;
       return run(async () => { await rest(`place_reviews?id=eq.${id}`, { method: 'DELETE' }); await loadYorum(); ST.msg = 'Silindi.'; });
