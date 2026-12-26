@@ -368,7 +368,7 @@ function guideItems() {
   if (!gs.length) return `<p class="text-ink/50 text-center py-8">“${esc(state.gq)}” için rehber bulunamadı. Başka bir kelime dene.</p>`;
   const cats = [...new Set(gs.map(g => g.category))];
   return cats.map(c =>
-    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl">${themed('cat-' + esc(c), 'w-10 h-10 object-contain', CAT_ICON[c] || '📌')}</span>${CATS[c] || esc(c)}</h2>` +
+    `<h2 id="cat-${esc(c)}" class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl">${themed('cat-' + esc(c), 'w-10 h-10 object-contain', CAT_ICON[c] || '📌')}</span>${CATS[c] || esc(c)}</h2>` +
     gs.filter(g => g.category === c).map(g => { const p = progress(g);
       return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left card p-4 mb-3 active:scale-[.98]">
         <b class="font-display text-lg">${esc(g.title)}</b><p class="text-sm text-ink/60 mb-2">${esc(g.summary)}</p>
@@ -484,31 +484,61 @@ function skeleton() {
 const citySlug = n => String(n || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ç/g, 'c').replace(/[^a-z]/g, '');
 const SILS = ['girne', 'gazimagusa', 'lefkosa'];
 function heroSil() { const k = citySlug(state.sel && state.sel.cityName); return SILS.includes(k) ? `<img src="img/sil-${k}.webp" alt="" class="hero-sil" decoding="async" onerror="this.remove()">` : ''; }
+// Hero manzarası: güneş, bulutlar, şehir silueti, dalgalar ve yelkenli
+function wave(fill, h, dur, op) {
+  let p = 'M0 20'; for (let i = 0; i < 8; i++) p += `q25 ${i % 2 ? 14 : -14} 50 0`;
+  return `<svg class="wave" style="height:${h}px;animation-duration:${dur}s;animation-delay:var(--t,0s)" viewBox="0 0 400 ${h}" preserveAspectRatio="none"><path d="${p}V${h}H0Z" fill="${fill}" opacity="${op}"/></svg>`;
+}
+function heroScene() {
+  return `<div class="sun" aria-hidden="true"></div>
+    <div class="cloud" aria-hidden="true" style="width:90px;top:9.5rem;animation-duration:34s;animation-delay:calc(var(--t,0s) - 12s)"></div>
+    <div class="cloud" aria-hidden="true" style="width:64px;top:1.9rem;animation-duration:47s;animation-delay:calc(var(--t,0s) - 30s)"></div>
+    ${heroSil()}
+    <div class="sea-wrap" aria-hidden="true">${wave('#7fd0cc', 124, 11, .45)}
+      <div class="boat"><svg viewBox="0 0 46 34" width="46" height="34"><path d="M22 2v22H6Z" fill="#fff"/><path d="M25 8l13 16H25Z" fill="#f3d43b"/><path d="M2 26h42l-7 7H10Z" fill="#0a2530"/></svg></div>
+      ${wave('#0e6673', 106, 7, .85)}${wave('#0a2530', 88, 5, .9)}</div>`;
+}
+const words = (list, from) => list.map((w, i) => `<span class="word" style="--d:${(from + i * .09).toFixed(2)}s">${w}</span>`).join(' ');
+function welcomeCard() {
+  if (!myGuides().length) return '';
+  return `<button data-act="tab" data-id="guide" class="w-full card p-3 text-left flex items-center gap-3">
+    <img src="img/onboarding.webp" alt="" class="w-24 h-24 rounded-2xl object-cover shrink-0" decoding="async" onerror="this.remove()">
+    <span><b class="font-display text-lg">Adada yeni misin?</b><br><span class="text-sm text-ink/70">İlk haftalarda lazım olacak konular rehberde.</span></span></button>`;
+}
+function guideTiles() {
+  const have = new Set(myGuides().map(g => g.category));
+  const cats = ['ulasim', 'barinma', 'saglik', 'resmi_islemler', 'hat_banka', 'kampus_yasam', 'acil'].filter(c => have.has(c));
+  if (!cats.length) return '';
+  return `<section><h2 class="font-display font-extrabold text-xl mt-2 mb-2">Rehber</h2><div class="grid grid-cols-2 gap-3">${cats.map((c, i) =>
+    `<button data-act="cat" data-id="${c}" class="card tile p-3 text-left ${cats.length % 2 && i === cats.length - 1 ? 'wide' : ''}"><span class="art-tile">${themed('cat-' + c, '', CAT_ICON[c])}</span><b class="font-display block">${CATS[c]}</b></button>`).join('')}</div></section>`;
+}
 function tabContent() {
   const s = state.sel;
   if (!state.ready) return skeleton();
   if (state.tab === 'about') return aboutView();
   if (state.tab === 'settings') return settingsView();
   if (state.tab === 'home') return `
-    <section class="hero p-5 pb-9 mt-2 mb-4">${heroSil()}
-      <p class="text-white/70 text-sm relative z-10">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-      <h1 class="font-display font-extrabold text-3xl leading-tight mt-1 relative z-10">Hoş geldin,<br>${esc(s.uniShort)} öğrencisi</h1>
-      <p class="text-white/75 mt-1 relative z-10">${esc(s.uniName)} · ${esc(s.cityName)}</p>
-      <div class="flex flex-wrap gap-2 mt-4 relative z-10">
-        <button data-act="tab" data-id="sos" class="bg-white/15 rounded-full px-3 py-1.5 text-sm font-semibold">🚨 Acil</button>
-        <button data-act="tab" data-id="guide" class="bg-white/15 rounded-full px-3 py-1.5 text-sm font-semibold">📚 Rehber</button>
-        <button data-act="tab" data-id="mekan" class="bg-white/15 rounded-full px-3 py-1.5 text-sm font-semibold">📍 Mekânlar</button>
+    <section class="hero mt-2 mb-4">${heroScene()}
+      <p class="text-white/70 text-sm">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+      <h1 class="font-display font-extrabold text-3xl leading-tight mt-1">${words(['Hoş', 'geldin,'], .15)}<br>${words([esc(s.uniShort), 'öğrencisi'], .33)}</h1>
+      <p class="text-white/75 mt-1">${esc(s.uniName)} · ${esc(s.cityName)}</p>
+      <div class="quick">
+        <button data-act="tab" data-id="sos" style="--d:.55s">🚨 Acil</button>
+        <button data-act="tab" data-id="guide" style="--d:.65s">📚 Rehber</button>
+        <button data-act="tab" data-id="mekan" style="--d:.75s">📍 Mekânlar</button>
       </div>
     </section>
-    <div class="space-y-3">
+    <div class="space-y-3 home">
       ${installCard()}
       ${localSoonCard()}
+      ${welcomeCard()}
+      ${guideTiles()}
       ${typeof budgetCard === 'function' ? budgetCard() : ''}
+      <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
+        <span class="pulse"><i data-lucide="phone-call" class="sos-ic"></i></span><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${fxCard()}
       ${pharmacyCard()}
       ${featuredHome()}
-      <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
-        <span class="sos-ic inline-block"><i data-lucide="phone-call" class="text-lemon"></i></span><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
       ${eventsHome()}
       ${dealsHome()}
       <button data-act="tab" data-id="about" class="w-full card p-4 text-left flex items-center justify-between mt-2"><span><b>Geri bildirim ve hakkında</b><br><span class="text-sm text-ink/60">Yanlış bilgi mi gördün? Öneri mi var? Gizlilik bilgisi de burada.</span></span><i data-lucide="chevron-right"></i></button>
@@ -525,6 +555,10 @@ function tabContent() {
       <span class="flex items-center gap-2 text-sea font-semibold">${esc(e.phone)}<i data-lucide="phone"></i></span></a>`).join('');
 }
 
+function navIndicator() {
+  const to = TABS.findIndex(t => t.id === state.tab); if (to < 0) return '';
+  return `<span class="nav-ind" aria-hidden="true" style="--from:${state._navFrom ?? to};--to:${to}"></span>`;
+}
 function shell() {
   return `<header class="app-header pad-x sticky top-0 z-20 bg-foam/90 backdrop-blur flex items-center justify-between pb-2">
       <span class="font-display font-extrabold text-lg whitespace-nowrap">Kıbrıs Kampüs</span>
@@ -539,9 +573,9 @@ function shell() {
         : 'Bilgiler alınamadı. İnternet bağlantını kontrol edip uygulamayı tekrar aç.') : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
     <main class="pad-x pb-28 ${state._anim ? 'view-in' + (state._load ? ' load-in' : '') : ''}" style="--dx:${state._dx || 0}px">${tabContent()}</main>
-    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-5">
-      ${TABS.map(t => `<button data-act="tab" data-id="${t.id}" class="flex flex-col items-center gap-0.5 pt-2 text-xs font-semibold ${state.tab === t.id ? 'text-sea' : 'text-ink/50'}">
-        <span class="px-4 py-0.5 rounded-full transition ${state.tab === t.id ? 'bg-sea/15' : ''}"><i data-lucide="${t.icon}"></i></span>${t.label}</button>`).join('')}</div></nav>`;
+    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="relative max-w-md mx-auto grid grid-cols-5">${navIndicator()}
+      ${TABS.map(t => `<button data-act="tab" data-id="${t.id}" class="relative flex flex-col items-center gap-0.5 pt-2 text-xs font-semibold ${state.tab === t.id ? 'text-sea' : 'text-ink/50'}">
+        <span class="px-4 py-0.5"><i data-lucide="${t.icon}"></i></span>${t.label}</button>`).join('')}</div></nav>`;
 }
 
 // Sayılar 0'dan değere sayarak çıkar (bir değer için yalnızca bir kez)
@@ -556,15 +590,51 @@ function countUp() {
     el.textContent = '0.00'; requestAnimationFrame(step);
   });
 }
+// Kaydırdıkça belirme: her bölüm, sayfaya girildikten sonra yalnızca bir kez canlanır
+const seen = new Set();
+let watcher = null;
+const still = () => document.documentElement.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function reveal() {
+  if (watcher) watcher.disconnect();
+  if (still() || !('IntersectionObserver' in window)) return;
+  watcher = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach((e, i) => {
+    const el = e.target; seen.add(el.dataset.rv); watcher.unobserve(el);
+    el.style.transitionDelay = i * 70 + 'ms'; el.classList.add('in'); countMoney(el);
+  }), { threshold: .12 });
+  document.querySelectorAll('.home > *').forEach(el => {
+    el.dataset.rv = el.textContent.trim().slice(0, 8);
+    if (!seen.has(el.dataset.rv)) { el.classList.add('rv'); watcher.observe(el); }
+  });
+}
+function countMoney(root) {
+  const el = root.querySelector('[data-money]'); if (!el) return;
+  const to = +el.dataset.money, t0 = performance.now();
+  (function step(now) {
+    const k = Math.min(1, Math.max(0, (now - t0) / 1100));
+    el.textContent = bMoney(k < 1 ? Math.round(to * (1 - Math.pow(1 - k, 3))) : to);
+    if (k < 1 && el.isConnected) requestAnimationFrame(step);
+  })(t0);
+}
+// Güneş, sayfa kaydırılınca hafifçe geride kalır
+addEventListener('scroll', () => {
+  const s = document.querySelector('.sun'); if (s && !still() && scrollY < 420) s.style.translate = '0 ' + scrollY * .35 + 'px';
+}, { passive: true });
 function render() {
   const vk = [state.ready, state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
   state._anim = vk !== state._vk; state._vk = vk;
   state._load = !!state.ready && !state._wasReady; state._wasReady = !!state.ready;
+  const now = performance.now();
+  if (state._anim) { state._entered = now; seen.clear(); state._navFrom = state._navAt; }
+  state._navAt = Math.max(0, TABS.findIndex(t => t.id === state.tab));
+  const root = document.getElementById('app').style;
+  root.setProperty('--t', -(now / 1000).toFixed(2) + 's');
+  root.setProperty('--since', ((now - state._entered) / 1000).toFixed(2) + 's');
   const ti = TABS.findIndex(t => t.id === state.tab); state._dx = (ti >= 0 && state._ti >= 0 && ti < state._ti) ? -18 : 18; state._ti = ti;
   document.documentElement.dataset.city = state.sel ? citySlug(state.sel.cityName) : '';
   document.getElementById('app').innerHTML = (!state.sel || state.onboard) ? onboardView() : shell();
   icons(); countUp();
   if (!state.keep) window.scrollTo(0, 0);
+  reveal();
   state.keep = false;
 }
 
@@ -587,6 +657,8 @@ document.addEventListener('click', e => {
     case 'theme-toggle': themeStore.set(isDark() ? 'light' : 'dark'); applyTheme(); state.keep = true; break;
     case 'motion': motionStore.set(id); applyTheme(); state.keep = true; break;
     case 'refresh': (async () => { try { const r = await navigator.serviceWorker.getRegistrations(); await Promise.all(r.map(x => x.unregister())); const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); } catch {} location.reload(); })(); return;
+    case 'cat': state.tab = 'guide'; state.openGuide = null; state.gq = ''; render();
+      document.getElementById('cat-' + id)?.scrollIntoView(); return;
     case 'guide': state.openGuide = id; break;
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
