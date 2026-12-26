@@ -8,6 +8,8 @@ const Yorum = (() => {
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
   let summary = null, S = null;   // S: açık penceredeki durum
+  let waiting = new Set();         // bu cihazın onay bekleyen yorumları (mekân id)
+  const setWaiting = rows => { waiting = new Set(rows.filter(r => r.status === 'bekliyor').map(r => r.place_id)); };
 
   function device() {
     let d = ls.get('kk_dev');
@@ -32,6 +34,8 @@ const Yorum = (() => {
     if (!LIVE) return;
     try { const rows = await call('review_summary?select=place_id,n,avg'); ls.set('kk_c:review_summary', rows); summary = toMap(rows); }
     catch { const c = ls.get('kk_c:review_summary'); if (c) summary = toMap(c); }
+    // Hiç yorum yazmamış cihaz için numara üretme, sorgu da atma
+    if (summary && ls.get('kk_dev')) try { setWaiting(await call('rpc/my_reviews', { p_device: device() })); } catch {}
   }
 
   const num = v => Number(v).toFixed(1).replace('.', ',');
@@ -39,7 +43,7 @@ const Yorum = (() => {
   function badge(p) {
     if (!summary || !TYPES.includes(p.type)) return '';
     const s = summary.get(p.id);
-    const t = !s ? '☆ İlk yorumu sen yaz' : s.avg != null ? `★ ${num(s.avg)} · ${s.n} yorum` : `Yorumlar (${s.n})`;
+    const t = waiting.has(p.id) ? '⏳ Yorumun onay bekliyor' : !s ? '☆ İlk yorumu sen yaz' : s.avg != null ? `★ ${num(s.avg)} · ${s.n} yorum` : `Yorumlar (${s.n})`;
     return `<button data-y="open" data-id="${esc(p.id)}" class="text-sm font-semibold text-sea mt-1 block text-left" style="min-height:44px">${t}</button>`;
   }
 
@@ -89,7 +93,7 @@ const Yorum = (() => {
       const [list, mine] = await Promise.all([
         call(`place_reviews?select=id,rating,comment,author_key,created_at&place_id=eq.${encodeURIComponent(id)}&status=eq.onayli&order=created_at.desc&limit=100`),
         call('rpc/my_reviews', { p_device: device() })]);
-      me.list = list; me.mine = mine.find(r => r.place_id === id) || null; me.failed = false;
+      setWaiting(mine); me.list = list; me.mine = mine.find(r => r.place_id === id) || null; me.failed = false;
     } catch { me.list = me.list || []; me.failed = true; }
     if (S === me) draw();
   }
