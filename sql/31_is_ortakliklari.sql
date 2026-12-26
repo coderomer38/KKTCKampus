@@ -7,7 +7,7 @@ create table public.partnerships (
   place_id uuid references public.places(id) on delete set null,
   product text not null check (product in ('indirim','one_cikan','etkinlik')),
   status text not null default 'gorusme' check (status in ('gorusme','aktif','bitti','vazgecti')),
-  price_tl numeric not null default 0 check (price_tl >= 0),
+  price_usd numeric not null default 0 check (price_usd >= 0),
   paid boolean not null default false,
   start_date date,
   end_date date,

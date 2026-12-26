@@ -246,7 +246,7 @@ const evApply = () => `<div class="card p-4 mt-3 mb-3"><b class="font-display te
 const DEAL_REF = 'Fırsat başvurusu';
 const APPLY = [EV_REF, BIZ_REF, DEAL_REF];
 const dealApply = () => `<div class="card p-4 mt-4"><b class="font-display text-lg">Öğrencilere indirim yapmak ister misin?</b>
-  <p class="text-sm text-ink/60 my-1">İşletmeni ve teklifini yaz, uygun bulursak burada yayınlayalım. Alkol veya şans oyunu sunan işletmeler listelenmez.</p>
+  <p class="text-sm text-ink/60 my-1">İşletmeni ve teklifini yaz, uygun bulursak burada yayınlayalım. Yayın küçük bir aylık ücretle yapılır. Alkol veya şans oyunu sunan işletmeler listelenmez.</p>
   <button data-act="dealapply" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold mt-1">İndirim teklif et</button></div>`;
 const EV_CATS = { konser: 'Konser', tiyatro: 'Tiyatro', kulup: 'Kulüp', spor: 'Spor', diger: 'Diğer' };
 function myEvents() {
