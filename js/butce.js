@@ -93,7 +93,7 @@ function budgetView() {
     ${s.budget ? `<p class="text-sm text-ink/60">${s.left >= 0 ? 'Kalan' : 'Bütçeyi aştın'}</p>
       <p class="font-display font-extrabold text-3xl">${bMoney(Math.abs(s.left))}</p>
       ${cur && s.left > 0 ? `<p class="text-sea font-semibold">Günde ${bMoney(s.daily)} harcayabilirsin <span class="text-ink/50 font-normal">(${s.days} gün kaldı)</span></p>` : ''}
-      <div class="h-2 rounded-full bg-foam overflow-hidden mt-3"><div class="h-full bg-sea" style="width:${Math.min(100, s.spent / s.budget * 100)}%"></div></div>
+      <div class="h-2 rounded-full bg-foam overflow-hidden mt-3"><div class="h-full bg-sea fill" style="width:${Math.min(100, s.spent / s.budget * 100)}%"></div></div>
       <div class="flex items-center justify-between text-sm text-ink/60"><span>${bMoney(s.spent)} / ${bMoney(s.budget)}</span><button data-bact="edit" class="text-sea font-semibold">Bütçeyi değiştir</button></div>`
     : `<p class="text-sm text-ink/60">Harcanan</p><p class="font-display font-extrabold text-3xl">${bMoney(s.spent)}</p>`}
     ${editing ? budgetForm : ''}</section>`;
@@ -111,7 +111,7 @@ function budgetView() {
   const byCat = Object.entries(s.items.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.tl, a), {})).sort((a, b) => b[1] - a[1]);
   const cats = byCat.length ? `<section class="card p-4 mb-3"><b class="font-display text-lg">Nereye gitti?</b>${byCat.map(([k, v]) => `<div class="mt-2">
     <div class="flex justify-between text-sm"><span>${B_CATS[k][0]} ${B_CATS[k][1]}</span><span class="font-semibold">${bMoney(Math.round(v * 100) / 100)}</span></div>
-    <div class="h-2 rounded-full bg-foam overflow-hidden"><div class="h-full bg-sea" style="width:${v / byCat[0][1] * 100}%"></div></div></div>`).join('')}</section>` : '';
+    <div class="h-2 rounded-full bg-foam overflow-hidden"><div class="h-full bg-sea fill" style="width:${v / byCat[0][1] * 100}%"></div></div></div>`).join('')}</section>` : '';
 
   // Silme iki dokunuşla: yanlışlıkla silinmesin
   const del = (act, id) => `<button data-bact="${act}" data-id="${esc(id)}" class="shrink-0 text-sm font-semibold ${state.bDel === id ? 'bg-lemon rounded-lg px-2' : 'text-sea'}">${state.bDel === id ? 'Emin misin?' : 'Sil'}</button>`;
@@ -126,7 +126,7 @@ function budgetView() {
     <div class="card px-4 py-1">${d.fixed.map(x => line(x, 'her ay', 'delfixed')).join('')}</div>` : '';
 
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
-    <h1 class="font-display font-extrabold text-3xl mb-1">Bütçem</h1><p class="text-ink/60 mb-3">Kayıtların yalnızca bu telefonda durur.</p>
+    ${banner('Bütçem', 'Kayıtların yalnızca bu telefonda durur.', '', '👛')}
     ${state.bMsg ? `<p role="status" class="bg-lemon/60 rounded-lg p-2 text-sm mb-3">${esc(state.bMsg)}</p>` : ''}
     <div class="flex items-center justify-between mb-2">${nav(-1, 'chevron-left', 'Önceki ay')}<b class="font-display text-lg">${esc(bMonthName(m))}</b>${nav(1, 'chevron-right', 'Sonraki ay', cur)}</div>
     ${summary}${cur ? form : ''}${cats}${list}${fixed}
