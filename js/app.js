@@ -343,7 +343,7 @@ function placeCard(p, badge) {
   return `<div class="card p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon glow' : ''}">
     ${isFeat(p) ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5 mr-1">Öne çıkan</span>' : ''}${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
     <b class="block mt-1">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
-    <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}
+    <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}${Yorum.badge(p)}
     <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="${telHref(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
     <a href="${esc(mapLink(p))}" data-track="place:${esc(p.id)}:map" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
     ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div>
@@ -454,6 +454,7 @@ function aboutView() {
       ${p('<b>Kıbrıs Kampüs</b>, KKTC’de okuyan öğrenciler için hazırlanmış bağımsız bir rehberdir. Resmî bir kurum değildir.')}
       ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Üniversite seçimin ve kontrol listesi ilerlemen bu cihazın tarayıcısında kalır. Seçtiğin şehir, anonim sayaç ve geri bildirim kayıtlarına eklenir.')}
       ${p('<b>Bütçem.</b> Bütçe ve harcama kayıtların yalnızca bu cihazda durur, bize gönderilmez.')}
+      ${p('<b>Puan ve yorum.</b> Yorum yazarsan puanın, metnin ve cihazının ürettiği rastgele numaranın özeti bize ulaşır. Yorum onaylanınca herkese görünür; ad yazılmaz. Kendi yorumunu uygulamadan silebilirsin. <a href="sartlar.html" class="text-sea font-semibold underline">Kullanım şartları</a>')}
       ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Bir işletmeye, kendi düğmelerine toplam kaç kez basıldığını söyleyebiliriz. Kayıtta seçili şehrin bulunur; ad, e-posta, telefon veya cihaz konumu bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
       ${p('<b>Dış servisler.</b> Döviz kuru bir dış servisten alınır. Harita ve iletişim bağlantıları Google Haritalar, WhatsApp, Instagram gibi dış sitelere gider, oradaki gizlilik kuralları o sitelere aittir.')}
       ${p('<b>Bilgi doğruluğu.</b> Rehberler ve listeler bilgilendirme amaçlıdır. Kurallar, ücretler ve saatler değişebilir. İşlem öncesi resmî kaynaktan doğrula. Yanlış bir şey görürsen aşağıdan bildir.')}
@@ -636,6 +637,7 @@ document.addEventListener('click', e => {
   Object.assign(state, { cities, unis, emergency, guides, deals, events, places, duty, ready: true });
   render();
   loadFx().then(() => { state.keep = true; render(); });
+  Yorum.load().then(() => { state.keep = true; render(); });
 })();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
