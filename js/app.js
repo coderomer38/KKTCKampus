@@ -243,6 +243,11 @@ const bizApply = () => `<div class="card p-4 mt-4"><b class="font-display text-l
 const evApply = () => `<div class="card p-4 mt-3 mb-3"><b class="font-display text-lg">Konser, tiyatro ya da etkinlik mi düzenliyorsun?</b>
   <p class="text-sm text-ink/60 my-1">Başvur, uygun bulursak listeye ekleyelim. Alkol veya şans oyunu içeren etkinlikler listelenmez.</p>
   <button data-act="evapply" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold mt-1">Etkinliğini ekle</button></div>`;
+const DEAL_REF = 'Fırsat başvurusu';
+const APPLY = [EV_REF, BIZ_REF, DEAL_REF];
+const dealApply = () => `<div class="card p-4 mt-4"><b class="font-display text-lg">Öğrencilere indirim yapmak ister misin?</b>
+  <p class="text-sm text-ink/60 my-1">İşletmeni ve teklifini yaz, uygun bulursak burada yayınlayalım. Alkol veya şans oyunu sunan işletmeler listelenmez.</p>
+  <button data-act="dealapply" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold mt-1">İndirim teklif et</button></div>`;
 const EV_CATS = { konser: 'Konser', tiyatro: 'Tiyatro', kulup: 'Kulüp', spor: 'Spor', diger: 'Diğer' };
 function myEvents() {
   const s = state.sel, t = today();
@@ -274,7 +279,7 @@ function eventsView() {
 function dealsView() {
   const ds = myDeals();
   return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Fırsatlar</h1><p class="text-ink/60 mb-4">Öğrenci kimliğinle yararlanabileceğin teklifler.</p>` +
-    (ds.length ? ds.map(dealCard).join('') : soon('Henüz fırsat yok', 'Anlaşmalı mekânlar yakında burada olacak.'));
+    (ds.length ? ds.map(dealCard).join('') : soon('Henüz fırsat yok', 'Anlaşmalı mekânlar yakında burada olacak.')) + dealApply();
 }
 
 // ---------- Ana ekrana ekle ----------
@@ -385,7 +390,7 @@ async function sendFeedback() {
   const done = (m, keep) => { state.fbMsg = m; state.fbDraft = keep ? { kind, msg, contact } : null; if (!keep) state.fbPrefill = null; state.keep = true; render(); };
   if (v('fb_hp')) return done('Teşekkürler, bildirimin bize ulaştı.');          // bot tuzağı
   if (msg.length < 5) return done('Lütfen biraz daha ayrıntı yaz.', true);
-  if (ref === EV_REF && contact.length < 5) return done('Sana dönebilmemiz için telefon ya da e-posta yaz.', true);
+  if (APPLY.includes(ref) && contact.length < 5) return done('Sana dönebilmemiz için telefon ya da e-posta yaz.', true);
   if (!LIVE) return done('Şu an örnek veriyle çalışıyor, gönderilemedi.', true);
   try { if (Date.now() - (+localStorage.getItem('kk_fb') || 0) < 60000) return done('Lütfen bir dakika sonra tekrar dene.', true); } catch {}
   const key = C.SUPABASE_ANON_KEY.trim();
@@ -395,7 +400,7 @@ async function sendFeedback() {
       body: JSON.stringify({ kind, message: msg.slice(0, 1000), contact: contact.slice(0, 200) || null, page: ref ? ref.slice(0, 200) : null, city_id: state.sel ? state.sel.cityId : null }) });
     if (!r.ok) throw new Error(r.status);
     try { localStorage.setItem('kk_fb', String(Date.now())); } catch {}
-    done(ref === EV_REF ? 'Başvurun ulaştı. İnceleyip sana dönüş yapacağız.' : 'Teşekkürler, bildirimin bize ulaştı.');
+    done(APPLY.includes(ref) ? 'Başvurun ulaştı. İnceleyip sana dönüş yapacağız.' : 'Teşekkürler, bildirimin bize ulaştı.');
   } catch { done('Gönderilemedi, lütfen biraz sonra tekrar dene.', true); }
 }
 // ---------- Tema ve hareket ayarları ----------
@@ -435,7 +440,7 @@ function aboutView() {
     <div class="leading-relaxed text-[15px]">
       ${p('<b>Kıbrıs Kampüs</b>, KKTC’de okuyan öğrenciler için hazırlanmış bağımsız bir rehberdir. Resmî bir kurum değildir.')}
       ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Üniversite seçimin ve kontrol listesi ilerlemen bu cihazın tarayıcısında kalır. Seçtiğin şehir, anonim sayaç ve geri bildirim kayıtlarına eklenir.')}
-      ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Kayıtta seçili şehrin bulunur; ad, e-posta, telefon veya cihaz konumu bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
+      ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Bir işletmeye, kendi düğmelerine toplam kaç kez basıldığını söyleyebiliriz. Kayıtta seçili şehrin bulunur; ad, e-posta, telefon veya cihaz konumu bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
       ${p('<b>Dış servisler.</b> Döviz kuru bir dış servisten alınır. Harita ve iletişim bağlantıları Google Haritalar, WhatsApp, Instagram gibi dış sitelere gider, oradaki gizlilik kuralları o sitelere aittir.')}
       ${p('<b>Bilgi doğruluğu.</b> Rehberler ve listeler bilgilendirme amaçlıdır. Kurallar, ücretler ve saatler değişebilir. İşlem öncesi resmî kaynaktan doğrula. Yanlış bir şey görürsen aşağıdan bildir.')}
       ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
@@ -449,8 +454,8 @@ function aboutView() {
       <label class="block text-sm font-semibold mb-1" for="fb_kind">Tür</label>
       <select id="fb_kind" class="w-full border border-ink/20 rounded-xl p-2 mb-3 bg-white">${opt('hata', 'Yanlış bilgi bildir')}${opt('oneri', 'Öneri')}${opt('diger', 'Diğer')}</select>
       <label class="block text-sm font-semibold mb-1" for="fb_msg">Mesajın</label>
-      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı ve türü (konser, tiyatro…), tarihi, saati, yeri, düzenleyen ve bilet/detay bağlantısı' : pre.ref === BIZ_REF ? 'İşletmenin adı, adresi, telefonu, çalışma saatleri ve ne sattığı' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
-      <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim ${pre.ref === EV_REF ? '(zorunlu)' : '(isteğe bağlı)'}</label>
+      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı ve türü (konser, tiyatro…), tarihi, saati, yeri, düzenleyen ve bilet/detay bağlantısı' : pre.ref === BIZ_REF ? 'İşletmenin adı, adresi, telefonu, çalışma saatleri ve ne sattığı' : pre.ref === DEAL_REF ? 'İşletmenin adı, adresi ve öğrenciye teklifin (ör. kimlik gösterene %10)' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
+      <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim ${APPLY.includes(pre.ref) ? '(zorunlu)' : '(isteğe bağlı)'}</label>
       <input id="fb_contact" maxlength="200" class="w-full border border-ink/20 rounded-xl p-2 mb-1" value="${esc(contact)}" placeholder="E-posta veya telefon">
       <p class="text-xs text-ink/40 mb-3">Yazarsan yalnızca sana dönmek için kullanırız.</p>
       <input id="fb_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
@@ -569,6 +574,7 @@ document.addEventListener('click', e => {
     case 'fb-send': sendFeedback(); return;
     case 'suggest': state.fbPrefill = { kind: 'oneri', ref: 'Şehir içeriği: ' + state.sel.cityName }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'bizapply': state.fbPrefill = { kind: 'oneri', ref: BIZ_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
+    case 'dealapply': state.fbPrefill = { kind: 'oneri', ref: DEAL_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'evapply': state.fbPrefill = { kind: 'oneri', ref: EV_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about';
       render(); document.getElementById('fb_kind').scrollIntoView({ block: 'center' }); return;
     case 'mekf': state.mekFilter = id; state.mekCat = ''; state.keep = true; break;
