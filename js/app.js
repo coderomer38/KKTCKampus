@@ -439,6 +439,7 @@ function aboutView() {
       ${p('<b>Dış servisler.</b> Döviz kuru bir dış servisten alınır. Harita ve iletişim bağlantıları Google Haritalar, WhatsApp, Instagram gibi dış sitelere gider, oradaki gizlilik kuralları o sitelere aittir.')}
       ${p('<b>Bilgi doğruluğu.</b> Rehberler ve listeler bilgilendirme amaçlıdır. Kurallar, ücretler ve saatler değişebilir. İşlem öncesi resmî kaynaktan doğrula. Yanlış bir şey görürsen aşağıdan bildir.')}
       ${p('<b>Öne çıkan</b> etiketli mekânlar tanıtım amaçlı listelenir.')}
+      ${p('<b>İletişim.</b> Soru ve talepler için: <a href="mailto:omerdigital@outlook.com" class="text-sea font-semibold underline">omerdigital@outlook.com</a>')}
       ${p('<a href="gizlilik.html" class="text-sea font-semibold underline">Gizlilik politikasının tam metni</a>')}
     </div>
     <h2 class="font-display font-extrabold text-xl mt-5 mb-2">Geri bildirim</h2>
