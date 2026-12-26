@@ -21,7 +21,12 @@ const SAMPLE = {
      content:'## Başlamadan önce\n- Belgelerini yanına al\n- **Resmî kaynaktan** güncel şartları kontrol et',
      checklist_json:[{id:1,text:'Kimlik / pasaport hazırla'},{id:2,text:'Öğrenci belgesi al'},{id:3,text:'Bayiye git'}],display_order:1}]
 };
-const net = { failed: [] };
+const net = { failed: [], cachedAt: 0 };
+// Son başarılı veriler cihazda saklanır; internet yokken örnek veri yerine bunlar gösterilir
+const cache = {
+  set(k, d) { try { localStorage.setItem('kk_c:' + k, JSON.stringify({ t: Date.now(), d })); } catch {} },
+  get(k) { try { return JSON.parse(localStorage.getItem('kk_c:' + k)); } catch { return null; } }
+};
 async function api(table, query = '') {
   if (!LIVE) return SAMPLE[table] || [];
   try {
@@ -31,8 +36,13 @@ async function api(table, query = '') {
         : { apikey: C.SUPABASE_ANON_KEY.trim() }
     });
     if (!r.ok) { let m = ''; try { m = (await r.json()).message; } catch {} throw new Error('HTTP ' + r.status + (m ? ': ' + m : '')); }
-    return await r.json();
-  } catch (e) { console.warn('Veri alınamadı:', table, e); net.failed.push(table + ' → ' + e.message); return SAMPLE[table] || []; }
+    const data = await r.json(); cache.set(table, data); return data;
+  } catch (e) {
+    console.warn('Veri alınamadı:', table, e); net.failed.push(table);
+    const c = cache.get(table);
+    if (c && Array.isArray(c.d)) { net.cachedAt = net.cachedAt ? Math.min(net.cachedAt, c.t) : c.t; return c.d; }
+    return table === 'emergency_and_pharmacies' ? SAMPLE[table] : [];  // acil numaralar her zaman görünsün
+  }
 }
 
 // ---------- İkonlar (Lucide yolları, dışarıdan yükleme yok) ----------
@@ -100,6 +110,7 @@ function onboardView() {
   const step2 = !!state.pickCity;
   const list = step2 ? uniItems() : state.cities.map(c => row(c.name, '', c.is_active, 'city', c.id)).join('');
   // Kısa listede arama kutusu gereksiz
+  const offline = !step2 && !state.cities.length ? '<p class="bg-white rounded-2xl p-4 text-sm">Bilgiler alınamadı. İnternet bağlantını kontrol edip uygulamayı tekrar aç.</p>' : '';
   const search = step2 && cityUnis().length > 4
     ? `<input id="uq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Üniversite ara" value="${esc(state.uq)}" class="w-full rounded-2xl px-5 py-3 mb-3 bg-white text-ink" aria-label="Üniversite ara">` : '';
   return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10">
@@ -107,7 +118,7 @@ function onboardView() {
     <p class="text-lemon font-semibold mb-2">Kıbrıs Kampüs</p>
     <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?'}</h1>
     <p class="text-white/60 mb-8">${step2 ? 'Rehber ve fırsatları üniversitene göre göstereceğiz.' : 'Seçimini istediğin zaman değiştirebilirsin.'}</p>
-    ${search}<div id="ulist" class="text-ink">${list}</div>
+    ${search}<div id="ulist" class="text-ink">${offline}${list}</div>
     ${step2 ? `<button data-act="back" class="mt-2 text-white/70 underline">Şehri değiştir</button>` : ''}
   </main>`;
 }
@@ -161,7 +172,7 @@ function pharmacyCard() {
       return `<div class="py-3 border-t border-ink/10 first:border-0"><b>${esc(p.name)}</b><p class="text-sm text-ink/60">${esc(p.address || '')}</p>
         <div class="flex gap-2 mt-2">${p.phone ? `<a href="${telHref(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
         ${m ? `<a href="${esc(m)}" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Harita</a>` : ''}</div></div>`; }).join('')
-    : `<p class="text-sm text-ink/50">Bugün için henüz liste eklenmedi.</p>`) + pharmFoot() + `</section>`;
+    : `<p class="text-sm text-ink/50">${net.failed.includes('pharmacy_duty') ? 'Bugünün listesi alınamadı. İnternete bağlanınca görünür.' : 'Bugün için henüz liste eklenmedi.'}</p>`) + pharmFoot() + `</section>`;
 }
 function myDeals() {
   const s = state.sel;
@@ -522,7 +533,9 @@ function shell() {
         <button data-act="change" class="flex items-center gap-1 bg-ink text-white rounded-full pl-4 pr-3 py-1.5 text-sm font-semibold">${esc(state.sel.uniShort)}<i data-lucide="chevrons-up-down" class="w-4 h-4"></i></button>
       </span>
     </header>
-    ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? 'Canlı veri alınamadı (' + net.failed[0] + '). Örnek veri gösteriliyor.' : '';
+    ${(() => { const n = !LIVE ? 'Örnek veriyle çalışıyor: js/config.js boş.' : net.failed.length ? (net.cachedAt
+        ? 'İnternete ulaşılamadı. ' + new Date(net.cachedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' tarihinde kaydedilen bilgiler gösteriliyor.'
+        : 'Bilgiler alınamadı. İnternet bağlantını kontrol edip uygulamayı tekrar aç.') : '';
       return n ? `<p class="mx-5 mb-2 text-xs bg-lemon/60 rounded-lg px-3 py-2">${esc(n)}</p>` : ''; })()}
     <main class="pad-x pb-28 ${state._anim ? 'view-in' + (state._load ? ' load-in' : '') : ''}" style="--dx:${state._dx || 0}px">${tabContent()}</main>
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-ink/10 nav-safe"><div class="max-w-md mx-auto grid grid-cols-5">
@@ -606,7 +619,7 @@ document.addEventListener('click', e => {
 // ---------- Başlat ----------
 (async function init() {
   render();
-  const [cities, unis, emergency, guides, deals, places, duty, events] = await Promise.all([
+  let [cities, unis, emergency, guides, deals, places, duty, events] = await Promise.all([
     api('cities', 'select=*&order=display_order'),
     api('universities', 'select=*&order=short_name'),
     api('emergency_and_pharmacies', 'select=*&type=eq.emergency'),
@@ -616,6 +629,9 @@ document.addEventListener('click', e => {
     api('pharmacy_duty', `select=duty_date,pharmacy:pharmacy_directory(id,city_id,name,phone,address,map_url)&duty_date=eq.${today()}`),
     api('events', `select=*&starts_at=gte.${today()}&order=starts_at`)
   ]);
+  // Kayıtlı veri eski olabilir: başka güne ait nöbetçiyi ve süresi dolan fırsatı gösterme
+  duty = duty.filter(x => x.duty_date === today());
+  deals = deals.filter(d => !d.expires_at || d.expires_at >= today());
   places.forEach(p => p._r = Math.random());  // öne çıkanlar arasında adil sıralama
   Object.assign(state, { cities, unis, emergency, guides, deals, events, places, duty, ready: true });
   render();
