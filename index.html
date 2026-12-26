@@ -132,6 +132,9 @@
   @keyframes fill { from { transform:scaleX(0); } }
   .pop { animation:pop2 .45s cubic-bezier(.3,1.8,.5,1); }
   @keyframes pop2 { from { transform:scale(.3); } }
+  /* Yorum penceresi alttan kayarak açılır */
+  #ysheet { animation:sheet .35s cubic-bezier(.2,.8,.2,1); }
+  @keyframes sheet { from { opacity:0; transform:translateY(12%); } }
   /* Karşılama ekranı */
   .ob-in .ob-img { animation:zoom 9s ease-out both; }
   @keyframes zoom { from { transform:scale(1.12); } }
