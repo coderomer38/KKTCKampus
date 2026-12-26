@@ -181,7 +181,7 @@ function render() {
   if (ST.denied) return a.innerHTML = head + '<p class="bg-lemon/60 rounded-xl p-4">Bu hesabın yönetici yetkisi yok. SQL Editor\'de hesabını admin yapman gerekiyor (01_schema.sql en altındaki satır).</p>';
   a.innerHTML = head + `${navHtml()}
     ${ST.err ? `<p class="bg-red-100 text-red-800 rounded-lg p-3 mb-3">${esc(ST.err)}</p>` : ''}${ST.msg ? `<p class="bg-green-100 text-green-900 rounded-lg p-3 mb-3">${esc(ST.msg)}</p>` : ''}
-    ${ST.table === 'home' ? homeView() : ST.table === 'dutybulk' ? nbView() : ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
+    ${ST.table === 'home' ? homeView() : ST.table === 'dutybulk' ? nbView() : ST.table === 'dirbulk' ? dirBulkView() : ST.table === 'duty' ? dutyView() : ST.table === 'bulk' ? bulkView() : ST.table === 'rapor' ? reportView() : ST.table === 'fb' ? fbView() : ST.table === 'yorum' ? yorumView() : ST.editing ? formView() : `<button class="btn mb-4" data-act="new">+ Yeni ekle</button>` + listView()}`;
 }
 
 // ---------- Toplu eczane girişi ----------
@@ -346,31 +346,32 @@ function nbView() {
 }
 
 // ---------- Gezinme ve genel bakış ----------
-const TAB_LABELS = { home: 'Genel bakış', dirbulk: 'Eczane toplu ekle', duty: 'Nöbet takvimi', dutybulk: 'Nöbet toplu giriş', rapor: 'Tıklama raporu', fb: 'Geri bildirim' };
-const GROUPS = [['Genel', ['home']], ['Gelir', ['partnerships']], ['İçerik', ['guides', 'places', 'events', 'sponsors_and_deals']], ['Eczane', ['pharmacy_directory', 'dirbulk', 'duty', 'dutybulk', 'emergency_and_pharmacies']],
+const TAB_LABELS = { home: 'Genel bakış', dirbulk: 'Eczane toplu ekle', duty: 'Nöbet takvimi', dutybulk: 'Nöbet toplu giriş', rapor: 'Tıklama raporu', yorum: 'Yorumlar', fb: 'Geri bildirim' };
+const GROUPS = [['Genel', ['home']], ['Gelir', ['partnerships']], ['İçerik', ['guides', 'places', 'events', 'sponsors_and_deals', 'yorum']], ['Eczane', ['pharmacy_directory', 'dirbulk', 'duty', 'dutybulk', 'emergency_and_pharmacies']],
   ['Şehir ve üniversite', ['cities', 'universities']], ['Raporlar', ['rapor', 'fb']]];
-const tabLabel = k => (T[k] ? T[k].label : TAB_LABELS[k]) + (k === 'fb' && ST.home && ST.home.fb ? ' (' + ST.home.fb + ')' : '');
+const tabLabel = k => (T[k] ? T[k].label : TAB_LABELS[k]) + (k === 'fb' && ST.home && ST.home.fb ? ' (' + ST.home.fb + ')' : '') + (k === 'yorum' && ST.home && ST.home.yorum ? ' (' + ST.home.yorum + ')' : '');
 function navHtml() {
   const g = GROUPS.find(x => x[1].includes(ST.table)) || GROUPS[0];
   return `<nav class="mb-4"><div class="flex flex-wrap gap-1 mb-3 border-b border-ink/10 pb-2">${GROUPS.map(([l, ts]) =>
-    `<button data-act="tab" data-id="${ts[0]}" class="px-3 py-1.5 rounded-lg text-sm font-semibold ${ts.includes(ST.table) ? 'bg-ink text-white' : 'text-ink/70 hover:bg-white'}">${l}${l === 'Raporlar' && ST.home && ST.home.fb ? ' •' : ''}</button>`).join('')}</div>
+    `<button data-act="tab" data-id="${ts[0]}" class="px-3 py-1.5 rounded-lg text-sm font-semibold ${ts.includes(ST.table) ? 'bg-ink text-white' : 'text-ink/70 hover:bg-white'}">${l}${ST.home && ((l === 'Raporlar' && ST.home.fb) || (l === 'İçerik' && ST.home.yorum)) ? ' •' : ''}</button>`).join('')}</div>
     ${g[1].length > 1 ? `<div class="flex flex-wrap gap-2">${g[1].map(k => `<button data-act="tab" data-id="${k}" class="${k === ST.table ? 'btn' : 'btn2'}">${tabLabel(k)}</button>`).join('')}</div>` : ''}</nav>`;
 }
 async function loadHome() {
   const t0 = today(), t1 = addDays(t0, 6);
-  const [g, pl, fb, dl, duty] = await Promise.all([
+  const [g, pl, fb, dl, duty, yr] = await Promise.all([
     rest('guides?select=id,is_published'), rest('places?select=id,is_published,is_featured'), rest('feedback?select=id'), rest('sponsors_and_deals?select=id'),
-    rest(`pharmacy_duty?select=duty_date,pharmacy:pharmacy_directory(city_id)&duty_date=gte.${t0}&duty_date=lte.${t1}&limit=5000`)]);
+    rest(`pharmacy_duty?select=duty_date,pharmacy:pharmacy_directory(city_id)&duty_date=gte.${t0}&duty_date=lte.${t1}&limit=5000`),
+    rest('place_reviews?select=id&status=eq.bekliyor').catch(() => [])]);
   const cov = {};
   duty.forEach(x => { const c = x.pharmacy && x.pharmacy.city_id; if (!c) return; cov[c] = cov[c] || {}; cov[c][x.duty_date] = (cov[c][x.duty_date] || 0) + 1; });
   ST.home = { guides: g.filter(x => x.is_published).length, drafts: g.filter(x => !x.is_published).length, places: pl.filter(x => x.is_published).length,
-    placeDrafts: pl.filter(x => !x.is_published).length, featured: pl.filter(x => x.is_featured).length, fb: fb.length, deals: dl.length, cov, days: Array.from({ length: 7 }, (_, i) => addDays(t0, i)) };
+    placeDrafts: pl.filter(x => !x.is_published).length, featured: pl.filter(x => x.is_featured).length, yorum: yr.length, fb: fb.length, deals: dl.length, cov, days: Array.from({ length: 7 }, (_, i) => addDays(t0, i)) };
 }
 function homeView() {
   const h = ST.home; if (!h) return '<p class="text-ink/50">Yükleniyor…</p>';
   const stat = (n, l, warn) => `<div class="bg-white rounded-xl p-4"><div class="text-3xl d ${warn && n ? 'text-red-700' : ''}">${n}</div><div class="text-sm text-ink/60">${l}</div></div>`;
   const wd = d => new Date(d + 'T00:00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric' });
-  return `<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">${stat(h.guides, 'Yayındaki rehber')}${stat(h.drafts, 'Taslak rehber', 1)}${stat(h.places, 'Yayındaki yer')}${stat(h.placeDrafts, 'Taslak yer', 1)}${stat(h.featured, 'Öne çıkan yer')}${stat(h.deals, 'Fırsat')}${stat(h.fb, 'Bekleyen geri bildirim', 1)}</div>
+  return `<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">${stat(h.guides, 'Yayındaki rehber')}${stat(h.drafts, 'Taslak rehber', 1)}${stat(h.places, 'Yayındaki yer')}${stat(h.placeDrafts, 'Taslak yer', 1)}${stat(h.featured, 'Öne çıkan yer')}${stat(h.yorum, 'Onay bekleyen yorum', 1)}${stat(h.deals, 'Fırsat')}${stat(h.fb, 'Bekleyen geri bildirim', 1)}</div>
     <div class="bg-white rounded-2xl p-5 mb-5"><h2 class="text-xl mb-1">Nöbetçi eczane doluluğu (7 gün)</h2>
     <p class="text-sm text-ink/60 mb-3">Kırmızı kutu: o gün o şehirde nöbetçi eczane yok. Eksik gün varsa <b>Eczane › Nöbet toplu giriş</b>’ten ekle.</p>
     <div class="overflow-x-auto"><table class="w-full text-sm text-center"><thead><tr><th class="text-left py-1">Şehir</th>${h.days.map(d => `<th class="font-normal text-ink/60">${wd(d)}</th>`).join('')}</tr></thead><tbody>
@@ -389,6 +390,30 @@ function fbView() {
     <p class="whitespace-pre-wrap">${esc(x.message)}</p>${x.contact ? `<p class="text-sm text-sea mt-1">İletişim: ${esc(x.contact)}</p>` : ''}
     ${BASVURU[x.page] ? `<button class="btn mt-2 mr-2" data-act="fb-partner" data-id="${x.id}">İş ortağı olarak ekle</button>` : ''}
     <button class="btn2 text-red-700 mt-2" data-act="fb-del" data-id="${x.id}">Sil (işlendi)</button></div>`).join('') : '<p class="text-ink/50">Henüz geri bildirim yok.</p>') + '</div>';
+}
+
+// ---------- Mekân yorumları ----------
+ST.yf = 'bekliyor';
+const REASON = { hakaret: 'Hakaret', sahte: 'Sahte/reklam', kisisel: 'Kişisel bilgi', diger: 'Diğer' };
+async function loadYorum() {
+  await rest(`place_reviews?status=eq.red&created_at=lt.${addDays(today(), -30)}`, { method: 'DELETE' });
+  const sel = 'place_reviews?select=*,place:places(name),reports:review_reports';
+  const [rows, rep] = await Promise.all([
+    ST.yf === 'sikayet' ? [] : rest(`${sel}(id,target,reason)&status=eq.${ST.yf}&order=created_at.${ST.yf === 'bekliyor' ? 'asc' : 'desc'}&limit=200`),
+    rest(`${sel}!inner(id,target,reason)&order=created_at.desc&limit=200`)]);
+  ST.yRep = rep.length; ST.yorum = ST.yf === 'sikayet' ? rep : rows;
+}
+function yorumView() {
+  const r = ST.yorum || [], fl = [['bekliyor', 'Onay bekleyen'], ['sikayet', 'Şikâyetli' + (ST.yRep ? ' (' + ST.yRep + ')' : '')], ['onayli', 'Yayında'], ['red', 'Reddedilen']];
+  const b = (act, id, l, cls = 'btn2') => `<button class="${cls}" data-act="${act}" data-id="${id}">${l}</button>`;
+  return `<div class="mb-5"><h2 class="text-xl mb-1">Yorumlar</h2>
+    <p class="text-sm text-ink/60 mb-3">Düşük puan ret sebebi değildir. Yalnızca hakaret, kişisel bilgi, kanıtlanamaz ağır suçlama, reklam ve alakasız metni reddet.</p>
+    <div class="flex flex-wrap gap-2 mb-3">${fl.map(([k, l]) => b('y-filter', k, l, ST.yf === k ? 'btn' : 'btn2')).join('')}</div>` + (r.length ? r.map(x => `<div class="bg-white rounded-xl p-4 mb-2">
+    <div class="flex justify-between gap-3 text-xs text-ink/50 mb-1"><span><b>${esc(x.place ? x.place.name : '')}</b> · ${'★'.repeat(x.rating)} (${x.rating})</span><span>${new Date(x.created_at).toLocaleString('tr-TR')}</span></div>
+    <p class="whitespace-pre-wrap break-words">${esc(x.comment)}</p>
+    ${x.reports.length ? `<p class="text-sm text-red-700 mt-1">${x.reports.length} şikâyet: ${x.reports.map(p => REASON[p.reason] + (p.target === 'yazar' ? ' (yazar)' : '')).join(', ')}</p>` : ''}
+    <div class="flex flex-wrap gap-2 mt-2">${x.status !== 'onayli' ? b('y-ok', x.id, 'Onayla', 'btn') : ''}${x.status !== 'red' ? b('y-no', x.id, x.status === 'onayli' ? 'Yayından kaldır' : 'Reddet') : ''}
+    ${x.reports.length ? b('y-clear', x.id, 'Şikâyeti kapat') : ''}<button class="btn2 text-red-700" data-act="y-del" data-id="${x.id}">Sil</button></div></div>`).join('') : '<p class="text-ink/50">Bu listede yorum yok.</p>') + '</div>';
 }
 
 // ---------- Tıklama raporu ----------
@@ -436,7 +461,7 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.rows = []; ST.f = { q:'', city:'', st:'', type:'' }; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
+    case 'tab': ST.table = id; ST.rows = []; ST.f = { q:'', city:'', st:'', type:'' }; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); if (id === 'yorum') { ST.yf = 'bekliyor'; ST.yorum = []; return run(loadYorum); } return run(load);
     case 'new': ST.editing = {}; return render();
     case 'fb-partner': { const x = ST.fb.find(r => r.id === id); if (!x) return;
       ST.table = 'partnerships'; ST.f = { q:'', city:'', st:'', type:'' }; ST.rows = [];
@@ -497,6 +522,14 @@ document.addEventListener('click', e => {
       for (let i = 0; i < r.rows.length; i += 500) await rest('pharmacy_duty?on_conflict=pharmacy_id,duty_date', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(r.rows.slice(i, i + 500)) });
       ST.msg = r.rows.length + ' nöbet kaydı kaydedildi (' + r.minDate + ' → ' + r.maxDate + ').'; n.result = null; n.text = '';
     });
+    case 'y-filter': ST.yf = id; ST.yorum = []; return run(loadYorum);
+    case 'y-ok': case 'y-no': return run(async () => {
+      const ok = b.dataset.act === 'y-ok';
+      await rest(`place_reviews?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status: ok ? 'onayli' : 'red' }) });
+      await loadYorum(); ST.msg = ok ? 'Yayına alındı.' : 'Reddedildi.'; });
+    case 'y-clear': return run(async () => { await rest(`review_reports?review_id=eq.${id}`, { method: 'DELETE' }); await loadYorum(); ST.msg = 'Şikâyet kapatıldı.'; });
+    case 'y-del': if (!confirm('Bu yorum kalıcı olarak silinsin mi?')) return;
+      return run(async () => { await rest(`place_reviews?id=eq.${id}`, { method: 'DELETE' }); await loadYorum(); ST.msg = 'Silindi.'; });
     case 'fb-del': if (!confirm('Bu geri bildirim silinsin mi?')) return;
       return run(async () => { await rest(`feedback?id=eq.${id}`, { method: 'DELETE' }); await loadFb(); ST.msg = 'Silindi.'; });
     case 'bulk-save': readBulk(); return run(async () => {
