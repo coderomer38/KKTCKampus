@@ -19,10 +19,11 @@ function bClean(d) {
 function bLoad() { try { return bClean(JSON.parse(localStorage.getItem(B_KEY))) || bEmpty(); } catch { return bEmpty(); } }
 function bSave(d) { try { localStorage.setItem(B_KEY, JSON.stringify(d)); return true; } catch { state.bMsg = 'Kaydedilemedi. Tarayıcı depolaması dolu ya da kapalı olabilir.'; return false; } }
 
-// “1.250,50”, “1250.5” ve “1.250” yazımlarını kabul eder
+// “1.250,50”, “1,250.50”, “1250.5” ve “1.250” yazımlarını kabul eder
 function bParse(s) {
   let t = String(s || '').replace(/\s/g, '');
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(t)) t = t.replace(/,/g, '');
+  else if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
   const n = /^\d+(\.\d+)?$/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : 0;
   return bNum(n) ? n : 0;
@@ -43,8 +44,9 @@ const bMonthName = m => new Date(m + '-01T12:00').toLocaleDateString('tr-TR', { 
 function bApplyFixed(d) {
   const now = bNow(); let changed = false;
   d.fixed.forEach(f => {
-    const rate = bRate(f.cur);
-    if (!rate) return;              // kur gelince eklenir
+    // Dövizde eski önbellek kuru kullanılmaz; güncel kur gelince eklenir
+    const rate = f.cur === 'TRY' ? 1 : state.fx && state.fx[f.cur];
+    if (!rate) return;
     while (f.last < now) {
       f.last = bShift(f.last, 1); changed = true;
       d.items.push({ id: bId(), date: f.last + '-01', amount: f.amount, cur: f.cur, tl: Math.round(f.amount * rate * 100) / 100, cat: f.cat, note: f.note, fixed: true });
@@ -80,7 +82,7 @@ function budgetView() {
   const nav = (k, icon, label, off) => `<button data-bact="month" data-id="${k}" ${off ? 'disabled' : ''} class="${off ? 'opacity-30' : 'text-sea'} flex items-center justify-center" aria-label="${label}"><i data-lucide="${icon}"></i></button>`;
   const editing = state.bEdit || !s.budget;
   const budgetForm = `<div class="mt-3"><label class="block text-sm font-semibold mb-1" for="b_budget">${esc(bMonthName(m))} için eline geçecek para (₺)</label>
-    <div class="flex gap-2"><input id="b_budget" inputmode="decimal" autocomplete="off" value="${esc(state.bBudgetDraft ?? (s.budget ? String(s.budget).replace('.', ',') : ''))}" placeholder="Tutar" class="${bInput}">
+    <div class="flex gap-2"><input id="b_budget" inputmode="decimal" autocomplete="off" value="${esc(state.bBudgetDraft ?? (s.budget ? String(s.budget).replace('.', ',') : ''))}" placeholder="Tutar" class="${bInput} min-w-0">
     <button data-bact="budget" class="${bBtn}">Kaydet</button></div></div>`;
   const summary = `<section class="card p-4 mb-3">
     ${s.budget ? `<p class="text-sm text-ink/60">${s.left >= 0 ? 'Kalan' : 'Bütçeyi aştın'}</p>
@@ -93,11 +95,11 @@ function budgetView() {
 
   const opt = (v, l, sel) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${l}</option>`;
   const form = `<section class="card p-4 mb-3"><b class="font-display text-lg">Harcama ekle</b>
-    <div class="flex gap-2 mt-2 mb-2"><input id="b_amount" data-b="amount" inputmode="decimal" autocomplete="off" placeholder="Tutar" aria-label="Tutar" value="${esc(f.amount)}" class="${bInput}">
+    <div class="flex gap-2 mt-2 mb-2"><input id="b_amount" data-b="amount" inputmode="decimal" autocomplete="off" placeholder="Tutar" aria-label="Tutar" enterkeyhint="done" value="${esc(f.amount)}" class="${bInput} min-w-0">
       <select data-b="cur" aria-label="Para birimi" class="border border-ink/20 rounded-xl p-2.5 bg-white">${Object.entries(B_CUR).map(([k, v]) => opt(k, v + (k === 'TRY' ? ' TL' : ' ' + k), f.cur)).join('')}</select></div>
-    <div class="flex gap-2 mb-2"><select data-b="cat" aria-label="Kategori" class="${bInput}">${Object.entries(B_CATS).map(([k, [ic, l]]) => opt(k, ic + ' ' + l, f.cat)).join('')}</select>
-      <input type="date" data-b="date" aria-label="Tarih" max="${today()}" value="${esc(f.date)}" class="${bInput}"></div>
-    <input data-b="note" maxlength="60" autocomplete="off" placeholder="Not (isteğe bağlı)" aria-label="Not" value="${esc(f.note)}" class="${bInput} mb-2">
+    <div class="flex gap-2 mb-2"><select data-b="cat" aria-label="Kategori" class="${bInput} min-w-0">${Object.entries(B_CATS).map(([k, [ic, l]]) => opt(k, ic + ' ' + l, f.cat)).join('')}</select>
+      <input type="date" data-b="date" aria-label="Tarih" max="${today()}" value="${esc(f.date)}" class="${bInput} min-w-0"></div>
+    <input id="b_note" data-b="note" enterkeyhint="done" maxlength="60" autocomplete="off" placeholder="Not (isteğe bağlı)" aria-label="Not" value="${esc(f.note)}" class="${bInput} mb-2">
     <label class="flex items-center gap-2 text-sm mb-2"><input type="checkbox" data-b="fixed" ${f.fixed ? 'checked' : ''} class="w-5 h-5" style="min-height:0"> Her ay tekrarlansın (kira, telefon gibi)</label>
     <button data-bact="add" class="${bBtn}">Ekle</button></section>`;
 
@@ -139,8 +141,7 @@ function bAdd() {
   if (f.fixed) { d.fixed.push({ ...x, id: bId(), last: date.slice(0, 7) }); bApplyFixed(d); }
   if (!bSave(d)) return state.bMsg;
   state.bForm = { ...f, amount: '', note: '', fixed: false };
-  state.bMonth = date.slice(0, 7);
-  return 'Eklendi.';
+  return date.slice(0, 7) === bNow() ? 'Eklendi.' : `Eklendi: ${bMonthName(date.slice(0, 7))} ayına yazıldı. Ay oklarıyla bakabilirsin.`;
 }
 
 document.addEventListener('click', e => {
@@ -169,6 +170,12 @@ document.addEventListener('click', e => {
   }
   state.keep = true; render();
   if (act === 'add' || act === 'budget') window.scrollTo({ top: 0 });   // sonuç ve kalan para görünsün
+});
+
+// Klavyedeki Enter / Bitti tuşu da kaydeder
+document.addEventListener('keydown', e => {
+  const act = e.key !== 'Enter' ? '' : e.target.id === 'b_budget' ? 'budget' : ['b_amount', 'b_note'].includes(e.target.id) ? 'add' : '';
+  if (act) { e.preventDefault(); document.querySelector(`[data-bact="${act}"]`).click(); }
 });
 
 // Yazılanlar state'te tutulur; ekran yeniden çizilince kaybolmaz

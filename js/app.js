@@ -489,7 +489,7 @@ function tabContent() {
     <div class="space-y-3">
       ${installCard()}
       ${localSoonCard()}
-      ${budgetCard()}
+      ${typeof budgetCard === 'function' ? budgetCard() : ''}
       ${fxCard()}
       ${pharmacyCard()}
       ${featuredHome()}
