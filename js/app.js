@@ -654,6 +654,39 @@ function render() {
   state.keep = false;
 }
 
+// ---------- İçerik değişince kısa geçiş ----------
+// Filtre, kategori, arama, ay ya da ayar değişince yeni içerik "tak diye" gelmesin. Sekme değişimi zaten canlanıyor.
+const LISTS = '#mlist, #glist, #ulist';
+const blocks = () => [...document.querySelectorAll('main > *:not(.hero):not(#mlist):not(#glist):not(#ulist)')];
+let before = null;
+function enter(el, i) {
+  if (el.classList.contains('rv')) { el.classList.remove('rv', 'in'); el.style.transitionDelay = ''; }
+  seen.add(el.dataset.rv);
+  el.animate([{ opacity: 0, translate: '0 16px', scale: .97 }, { opacity: 1, translate: '0 0', scale: 1 }],
+    { duration: 340, delay: Math.min(i, 6) * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+}
+function snap(e) {
+  const t = e.type === 'input' ? e.target : e.target.closest('[data-act], [data-bact]');
+  before = !t || still() ? null : {
+    view: state._vk, act: t.dataset.act || t.dataset.bact, id: t.dataset.id, bact: !!t.dataset.bact,
+    list: document.querySelector(LISTS)?.textContent, blocks: new Set(blocks().map(b => b.textContent))
+  };
+}
+function play() {
+  const b = before; before = null;
+  if (!b || b.view !== state._vk) return;
+  if (b.act === 'theme' || b.act === 'theme-toggle') document.getElementById('app').animate([{ opacity: .3 }, { opacity: 1 }], { duration: 350 });
+  const list = document.querySelector(LISTS);
+  // Liste değiştiyse (ya da filtreye dokunulduysa) kartlar sırayla gelir
+  if (list && (list.textContent !== b.list || b.act === 'mekf' || b.act === 'mekc')) [...list.children].slice(0, 12).forEach(enter);
+  blocks().filter(x => !b.blocks.has(x.textContent)).forEach(enter);
+  // Dokunulan düğme (kategori, ayar, işaret kutusu, ay oku) küçük bir zıplama yapar
+  if (b.act && b.id !== undefined) document.querySelector(`main [data-${b.bact ? 'bact' : 'act'}="${b.act}"][data-id="${CSS.escape(b.id)}"]`)
+    ?.animate([{ scale: .85 }, { scale: 1.08 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
+}
+// Önce (capture) eski hali not edilir; window dinleyicisi, ekran yeniden çizildikten sonra çalışır
+['click', 'input'].forEach(t => { document.addEventListener(t, snap, true); window.addEventListener(t, play); });
+
 // ---------- Olaylar ----------
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
