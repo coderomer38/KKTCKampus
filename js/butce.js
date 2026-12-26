@@ -68,10 +68,15 @@ function bSummary(d, m) {
 function budgetCard() {
   const s = bSummary(bData(), bNow());
   const sub = s.budget
-    ? (s.left >= 0 ? `Bu ay <b>${bMoney(s.left)}</b> kaldı · günde ${bMoney(s.daily)}` : `Bu ay bütçeni <b>${bMoney(-s.left)}</b> aştın`)
+    ? (s.left >= 0 ? `Bu ay <b data-money="${s.left}">${bMoney(s.left)}</b> kaldı · günde ${bMoney(s.daily)}` : `Bu ay bütçeni <b>${bMoney(-s.left)}</b> aştın`)
     : s.items.length ? `Bu ay ${bMoney(s.spent)} harcadın` : 'Paranı takip et: bu ay ne kaldı, günde ne harcayabilirsin?';
+  // Bütçe girildiyse kalan oranı halka olarak göster
+  const part = s.budget ? Math.max(0, Math.min(1, s.left / s.budget)) : 0;
+  const mark = s.budget
+    ? `<svg class="b-ring" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42"/>${part ? `<circle class="fg" cx="48" cy="48" r="42" style="stroke-dashoffset:${(264 * (1 - part)).toFixed(1)}"/>` : ''}</svg>`
+    : '<span class="text-2xl" aria-hidden="true">👛</span>';
   return `<button data-act="tab" data-id="butce" class="w-full card p-4 text-left flex items-center justify-between gap-3">
-    <span class="flex items-center gap-3"><span class="text-2xl" aria-hidden="true">👛</span><span><b class="font-display text-lg">Bütçem</b><br><span class="text-sm text-ink/70">${sub}</span></span></span><i data-lucide="chevron-right"></i></button>`;
+    <span class="flex items-center gap-3">${mark}<span><b class="font-display text-lg">Bütçem</b><br><span class="text-sm text-ink/70">${sub}</span></span></span><i data-lucide="chevron-right"></i></button>`;
 }
 
 const bInput = 'w-full border border-ink/20 rounded-xl p-2.5 bg-white';

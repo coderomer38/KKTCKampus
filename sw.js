@@ -1,6 +1,6 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen görünür, internet yokken uygulama yine açılır.
 // Supabase ve döviz verisi ÖNBELLEĞE ALINMAZ (eski eczane/fırsat bilgisi göstermemek için).
-const V = 'kk-v20';
+const V = 'kk-v21';
 const SHELL = ['./', 'index.html', 'js/app.js', 'js/yorum.js', 'js/butce.js', 'js/config.js', 'manifest.json', 'gizlilik.html', 'sartlar.html'];
 const CDN = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
