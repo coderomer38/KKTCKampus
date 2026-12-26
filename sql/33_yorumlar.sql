@@ -66,11 +66,10 @@ begin
   if (select count(*) from public.place_reviews where status = 'bekliyor') >= 200 then
     raise exception 'Şu an çok sayıda yorum onay bekliyor. Daha sonra tekrar dene.';
   end if;
+  -- Değiştirilen yorum yeni kayıttır: admin, ekranında görmediği bir metni onaylayamaz
+  delete from public.place_reviews where place_id = p_place and device_hash = dev;
   insert into public.place_reviews (place_id, rating, comment, device_hash, author_key)
-  values (p_place, p_rating, txt, dev, left(encode(sha256(convert_to('yazar:' || p_device::text, 'UTF8')), 'hex'), 16))
-  on conflict (place_id, device_hash) do update
-    set rating = excluded.rating, comment = excluded.comment, status = 'bekliyor', created_at = now();
-  delete from public.review_reports where review_id in (select id from public.place_reviews where place_id = p_place and device_hash = dev);
+  values (p_place, p_rating, txt, dev, left(encode(sha256(convert_to('yazar:' || p_device::text, 'UTF8')), 'hex'), 16));
 end $f$;
 
 create function public.my_reviews(p_device uuid)

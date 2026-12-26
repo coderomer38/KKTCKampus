@@ -343,7 +343,7 @@ function placeCard(p, badge) {
   return `<div class="card p-4 mb-2 ${isFeat(p) ? 'ring-2 ring-lemon glow' : ''}">
     ${isFeat(p) ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5 mr-1">Öne çıkan</span>' : ''}${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
     <b class="block mt-1">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
-    <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}${Yorum.badge(p)}
+    <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}${typeof Yorum === 'undefined' ? '' : Yorum.badge(p)}
     <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="${telHref(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
     <a href="${esc(mapLink(p))}" data-track="place:${esc(p.id)}:map" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
     ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div>
@@ -637,7 +637,7 @@ document.addEventListener('click', e => {
   Object.assign(state, { cities, unis, emergency, guides, deals, events, places, duty, ready: true });
   render();
   loadFx().then(() => { state.keep = true; render(); });
-  Yorum.load().then(() => { state.keep = true; render(); });
+  if (typeof Yorum !== 'undefined') Yorum.load().then(() => { state.keep = true; render(); });
 })();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 

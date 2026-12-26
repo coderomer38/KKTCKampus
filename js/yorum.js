@@ -59,8 +59,8 @@ const Yorum = (() => {
       <div role="group" aria-label="Puan" class="flex mb-2">${[1, 2, 3, 4, 5].map(i => `<button data-y="star" data-id="${i}" aria-label="${i} yıldız" aria-pressed="${S.rating === i}" class="text-3xl" style="min-width:44px;min-height:44px;color:${i <= S.rating ? '#d99a00' : 'rgba(128,140,145,.6)'}">★</button>`).join('')}</div>
       <label class="block text-sm font-semibold mb-1" for="y_text">Neden bu puan?</label>
       <textarea id="y_text" rows="3" maxlength="300" placeholder="Örn. porsiyonlar doyurucu ama yoğun saatte servis yavaş" class="w-full border border-ink/20 rounded-xl p-2 mb-2">${esc(S.text)}</textarea>
-      ${ls.get('kk_terms') ? '<p class="text-xs text-ink/50 mb-2"><a href="sartlar.html" class="underline">Kullanım şartları</a> geçerlidir.</p>'
-        : `<label class="flex items-center gap-2 text-sm mb-2" style="min-height:44px"><input type="checkbox" id="y_terms" ${S.terms ? 'checked' : ''}><span><a href="sartlar.html" class="text-sea underline">Kullanım şartları</a>nı okudum, kabul ediyorum.</span></label>`}
+      ${ls.get('kk_terms') ? '<p class="text-xs text-ink/50 mb-2"><a href="sartlar.html" target="_blank" rel="noopener" class="underline">Kullanım şartları</a> geçerlidir.</p>'
+        : `<label class="flex items-center gap-2 text-sm mb-2" style="min-height:44px"><input type="checkbox" id="y_terms" ${S.terms ? 'checked' : ''}><span><a href="sartlar.html" target="_blank" rel="noopener" class="text-sea underline">Kullanım şartları</a>nı okudum, kabul ediyorum.</span></label>`}
       <button data-y="send" ${S.busy ? 'disabled' : ''} class="bg-ink text-white rounded-xl px-5 py-2 font-semibold" style="min-height:44px">${S.busy ? 'Gönderiliyor…' : 'Gönder'}</button></div>`;
     return `<div class="flex items-start justify-between gap-3 mb-3"><div><h2 class="font-display font-extrabold text-xl">${esc(S.place.name)}</h2>
         <p class="text-sm text-ink/60">${s && s.avg != null ? `★ ${num(s.avg)} · ${s.n} yorum` : 'Ortalama puan 3 onaylı yorumdan sonra görünür.'}</p></div>
