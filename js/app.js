@@ -73,6 +73,8 @@ const store = {
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
                 cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], gq: '', uq: '', places: [], duty: [], mekFilter: 'all', mekCat: '', mq: '', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Alanda iki numara varsa ("A - B") ilkini ara
+const telHref = s => 'tel:' + String(s).split(/\s[-–/]\s|[,;/]/)[0].replace(/[^\d+]/g, '');
 
 // ---------- Görünümler ----------
 function row(label, sub, active, act, id) {
@@ -157,7 +159,7 @@ function pharmacyCard() {
   return `<section class="card p-4"><div class="flex items-center justify-between mb-2"><span class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-sea/15 flex items-center justify-center"><i data-lucide="pill" class="w-4 h-4 text-sea"></i></span><b>Nöbetçi eczane</b></span><span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5">Bugün · ${list.length}</span></div>` +
     (list.length ? list.map(p => { const m = safeUrl(p.map_url);
       return `<div class="py-3 border-t border-ink/10 first:border-0"><b>${esc(p.name)}</b><p class="text-sm text-ink/60">${esc(p.address || '')}</p>
-        <div class="flex gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
+        <div class="flex gap-2 mt-2">${p.phone ? `<a href="${telHref(p.phone)}" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
         ${m ? `<a href="${esc(m)}" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Harita</a>` : ''}</div></div>`; }).join('')
     : `<p class="text-sm text-ink/50">Bugün için henüz liste eklenmedi.</p>`) + pharmFoot() + `</section>`;
 }
@@ -212,7 +214,7 @@ const MEK_CATS = [
 ];
 const T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'};
 const inCat = (p, c) => p.type === c[2] && c[3].test(fold(p.description));
-const chip = (act, id, on, l) => `<button data-act="${act}" data-id="${id}" aria-pressed="${on}" class="shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${on ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
+const chip = (act, id, on, l) => `<button data-act="${act}" data-id="${id}" aria-pressed="${on}" class="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${on ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
 function mekanItems() {
   const f = state.mekFilter, cat = MEK_CATS.find(c => c[0] === state.mekCat);
   const words = fold(state.mq).split(/\s+/).filter(Boolean);
@@ -231,7 +233,7 @@ function mekanView() {
   const cats = MEK_CATS.filter(c => (f === 'all' || c[2] === f) && all.some(p => inCat(p, c)));
   return head + `<input id="mq" type="search" value="${esc(state.mq)}" placeholder="Mekân ara: ad, pizza, kitap, sokak…" aria-label="Mekân ara" class="w-full border border-ink/20 rounded-xl p-2.5 mb-3">
     <div class="flex gap-2 overflow-x-auto pb-2 mb-1">${chip('mekf', 'all', f === 'all', 'Tümü')}${chip('mekf', 'food', f === 'food', T2.food)}${chip('mekf', 'shopping', f === 'shopping', T2.shopping)}</div>
-    <div class="flex flex-wrap gap-2 mb-3">${cats.map(c => chip('mekc', c[0], state.mekCat === c[0], c[1])).join('')}</div>
+    <div class="flex flex-wrap gap-1.5 mb-3">${cats.map(c => chip('mekc', c[0], state.mekCat === c[0], c[1])).join('')}</div>
     <div id="mlist">${mekanItems()}</div>
     <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>` + bizApply();
 }
@@ -331,7 +333,7 @@ function placeCard(p, badge) {
     ${isFeat(p) ? '<span class="text-xs font-semibold bg-lemon rounded-full px-2 py-0.5 mr-1">Öne çıkan</span>' : ''}${badge ? `<span class="text-xs font-semibold bg-foam text-sea rounded-full px-2 py-0.5">${esc(badge)}</span>` : ''}
     <b class="block mt-1">${esc(p.name)}</b>${p.description ? `<p class="text-sm mt-0.5">${esc(p.description)}</p>` : ''}
     <p class="text-sm text-ink/60 mt-1">${esc(p.address || '')}</p>${p.hours ? `<p class="text-sm text-ink/60">🕒 ${esc(p.hours)}</p>` : ''}
-    <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="tel:${esc(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
+    <div class="flex items-center gap-2 mt-2">${p.phone ? `<a href="${telHref(p.phone)}" data-track="place:${esc(p.id)}:call" class="${pill}"><i data-lucide="phone" class="w-4 h-4"></i>Ara</a>` : ''}
     <a href="${esc(mapLink(p))}" data-track="place:${esc(p.id)}:map" target="_blank" rel="noopener" class="${pill}"><i data-lucide="map-pin" class="w-4 h-4"></i>Haritada aç</a>
     ${p.last_checked ? `<span class="text-xs text-ink/40 ml-auto">Son kontrol: ${trDate(p.last_checked)}</span>` : ''}</div>
     <div class="text-right mt-1"><button data-act="report" data-ref="${esc('Mekan: ' + p.name)}" class="text-xs text-sea underline">Hata bildir</button></div></div>`;
@@ -503,14 +505,14 @@ function tabContent() {
   if (state.tab === 'events') return eventsView();
   const items = state.emergency.filter(e => e.type === 'emergency' && (!e.city_id || e.city_id === s.cityId));
   return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-4">Acil numaralar</h1>` +
-    items.map(e => `<a href="tel:${esc(e.phone)}" class="flex items-center justify-between card px-5 py-4 mb-3 active:scale-[.98]">
+    items.map(e => `<a href="${telHref(e.phone)}" class="flex items-center justify-between card px-5 py-4 mb-3 active:scale-[.98]">
       <span class="font-display font-extrabold text-xl">${esc(e.name)}</span>
       <span class="flex items-center gap-2 text-sea font-semibold">${esc(e.phone)}<i data-lucide="phone"></i></span></a>`).join('');
 }
 
 function shell() {
   return `<header class="app-header pad-x sticky top-0 z-20 bg-foam/90 backdrop-blur flex items-center justify-between pb-2">
-      <span class="font-display font-extrabold text-lg">Kıbrıs Kampüs</span>
+      <span class="font-display font-extrabold text-lg whitespace-nowrap">Kıbrıs Kampüs</span>
       <span class="flex items-center gap-1.5">
         <button data-act="theme-toggle" class="hdr-btn" aria-label="${isDark() ? 'Açık temaya geç' : 'Koyu temaya geç'}"><i data-lucide="${isDark() ? 'sun' : 'moon'}" class="w-5 h-5"></i></button>
         <button data-act="tab" data-id="settings" class="hdr-btn" aria-label="Ayarlar"><i data-lucide="settings" class="w-5 h-5"></i></button>
