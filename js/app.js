@@ -368,7 +368,7 @@ function guideItems() {
   if (!gs.length) return `<p class="text-ink/50 text-center py-8">“${esc(state.gq)}” için rehber bulunamadı. Başka bir kelime dene.</p>`;
   const cats = [...new Set(gs.map(g => g.category))];
   return cats.map(c =>
-    `<h2 id="cat-${esc(c)}" class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl">${themed('cat-' + esc(c), 'w-10 h-10 object-contain', CAT_ICON[c] || '📌')}</span>${CATS[c] || esc(c)}</h2>` +
+    `<h2 class="font-display font-extrabold text-lg mt-5 mb-2 flex items-center gap-2"><span class="art-tile w-11 h-11 flex items-center justify-center shrink-0 text-xl">${themed('cat-' + esc(c), 'w-10 h-10 object-contain', CAT_ICON[c] || '📌')}</span>${CATS[c] || esc(c)}</h2>` +
     gs.filter(g => g.category === c).map(g => { const p = progress(g);
       return `<button data-act="guide" data-id="${esc(g.id)}" class="w-full text-left card p-4 mb-3 active:scale-[.98]">
         <b class="font-display text-lg">${esc(g.title)}</b><p class="text-sm text-ink/60 mb-2">${esc(g.summary)}</p>
@@ -507,18 +507,12 @@ function banner(title, sub, img, emoji) {
     <h1 class="font-display font-extrabold text-3xl leading-tight">${words(title.split(' '), .05)}</h1>${sub ? `<p class="text-white/80 text-sm mt-1">${sub}</p>` : ''}</section>`;
 }
 const words = (list, from) => list.map((w, i) => `<span class="word" style="--d:${(from + i * .09).toFixed(2)}s">${w}</span>`).join(' ');
-function welcomeCard() {
+// Rehberin kendisi alt menüde; ana sayfada ona götüren tek küçük kart yeter
+function guideCard() {
   if (!myGuides().length) return '';
   return `<button data-act="tab" data-id="guide" class="w-full card shine p-3 text-left flex items-center gap-3">
-    <img src="img/onboarding.webp" alt="" class="w-24 h-24 rounded-2xl object-cover shrink-0" decoding="async" onerror="this.remove()">
-    <span><b class="font-display text-lg">Adada yeni misin?</b><br><span class="text-sm text-ink/70">İlk haftalarda lazım olacak konular rehberde.</span></span></button>`;
-}
-function guideTiles() {
-  const have = new Set(myGuides().map(g => g.category));
-  const cats = ['ulasim', 'barinma', 'saglik', 'resmi_islemler', 'hat_banka', 'kampus_yasam', 'acil'].filter(c => have.has(c));
-  if (!cats.length) return '';
-  return `<section><h2 class="font-display font-extrabold text-xl mt-2 mb-2">Rehber</h2><div class="grid grid-cols-2 gap-3">${cats.map((c, i) =>
-    `<button data-act="cat" data-id="${c}" class="card tile p-3 text-left ${cats.length % 2 && i === cats.length - 1 ? 'wide' : ''}"><span class="art-tile">${themed('cat-' + c, '', CAT_ICON[c])}</span><b class="font-display block">${CATS[c]}</b></button>`).join('')}</div></section>`;
+    <img src="img/onboarding.webp" alt="" class="w-16 h-16 rounded-2xl object-cover shrink-0" decoding="async" onerror="this.remove()">
+    <span class="flex-1 min-w-0"><b class="font-display text-lg">Rehbere git</b><br><span class="text-sm text-ink/70">Adada yeniysen ilk bakacağın yer.</span></span><i data-lucide="chevron-right"></i></button>`;
 }
 function tabContent() {
   const s = state.sel;
@@ -539,8 +533,7 @@ function tabContent() {
     <div class="space-y-3 home">
       ${installCard()}
       ${localSoonCard()}
-      ${welcomeCard()}
-      ${guideTiles()}
+      ${guideCard()}
       ${typeof budgetCard === 'function' ? budgetCard() : ''}
       <button data-act="tab" data-id="sos" class="w-full bg-ink text-white rounded-2xl p-5 text-left flex items-center gap-4">
         <span class="pulse"><i data-lucide="phone-call" class="sos-ic"></i></span><span><b class="font-display text-lg">Acil numaralar</b><br><span class="text-white/60 text-sm">Tek dokunuşla ara</span></span></button>
@@ -706,8 +699,6 @@ document.addEventListener('click', e => {
     case 'theme-toggle': themeStore.set(isDark() ? 'light' : 'dark'); applyTheme(); state.keep = true; break;
     case 'motion': motionStore.set(id); applyTheme(); state.keep = true; break;
     case 'refresh': (async () => { try { const r = await navigator.serviceWorker.getRegistrations(); await Promise.all(r.map(x => x.unregister())); const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); } catch {} location.reload(); })(); return;
-    case 'cat': state.tab = 'guide'; state.openGuide = null; state.gq = ''; render();
-      document.getElementById('cat-' + id)?.scrollIntoView(); return;
     case 'guide': state.openGuide = id; break;
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
