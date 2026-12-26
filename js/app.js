@@ -493,6 +493,8 @@ function heroScene() {
   return `<div class="sun" aria-hidden="true"></div>
     <div class="cloud" aria-hidden="true" style="width:90px;top:9.5rem;animation-duration:34s;animation-delay:calc(var(--t,0s) - 12s)"></div>
     <div class="cloud" aria-hidden="true" style="width:64px;top:1.9rem;animation-duration:47s;animation-delay:calc(var(--t,0s) - 30s)"></div>
+    ${[[12, 14, 0], [58, 8, .9], [78, 24, 1.7], [44, 38, 2.2], [90, 46, .4], [30, 50, 1.3]].map(([x, y, d]) => `<span class="star" aria-hidden="true" style="left:${x}%;top:${y}px;animation-delay:calc(var(--t,0s) + ${d}s)"></span>`).join('')}
+    ${[[10.2, 2, 26], [11.3, 3.4, 18]].map(([top, lag, w]) => `<div class="bird" aria-hidden="true" style="top:${top}rem;width:${w}px;animation-delay:calc(var(--t,0s) - ${16 - lag}s)"><svg viewBox="0 0 26 10" width="${w}" height="${w * 10 / 26}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M1 8Q7 0 13 7Q19 0 25 8"/></svg></div>`).join('')}
     ${heroSil()}
     <div class="sea-wrap" aria-hidden="true">${wave('#7fd0cc', 124, 11, .45)}
       <div class="boat"><svg viewBox="0 0 46 34" width="46" height="34"><path d="M22 2v22H6Z" fill="#fff"/><path d="M25 8l13 16H25Z" fill="#f3d43b"/><path d="M2 26h42l-7 7H10Z" fill="#0a2530"/></svg></div>
@@ -501,7 +503,7 @@ function heroScene() {
 const words = (list, from) => list.map((w, i) => `<span class="word" style="--d:${(from + i * .09).toFixed(2)}s">${w}</span>`).join(' ');
 function welcomeCard() {
   if (!myGuides().length) return '';
-  return `<button data-act="tab" data-id="guide" class="w-full card p-3 text-left flex items-center gap-3">
+  return `<button data-act="tab" data-id="guide" class="w-full card shine p-3 text-left flex items-center gap-3">
     <img src="img/onboarding.webp" alt="" class="w-24 h-24 rounded-2xl object-cover shrink-0" decoding="async" onerror="this.remove()">
     <span><b class="font-display text-lg">Adada yeni misin?</b><br><span class="text-sm text-ink/70">İlk haftalarda lazım olacak konular rehberde.</span></span></button>`;
 }
@@ -615,10 +617,15 @@ function countMoney(root) {
     if (k < 1 && el.isConnected) requestAnimationFrame(step);
   })(t0);
 }
-// Güneş, sayfa kaydırılınca hafifçe geride kalır
+// Güneş ve siluet, sayfa kaydırılınca farklı hızda geride kalır
 addEventListener('scroll', () => {
-  const s = document.querySelector('.sun'); if (s && !still() && scrollY < 420) s.style.translate = '0 ' + scrollY * .35 + 'px';
+  if (still() || scrollY > 420) return;
+  const s = document.querySelector('.sun'), c = document.querySelector('.hero-sil');
+  if (s) s.style.translate = '0 ' + scrollY * .35 + 'px';
+  if (c) c.style.translate = '0 ' + scrollY * .12 + 'px';
 }, { passive: true });
+const heroWatch = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('off', !e.isIntersecting))) : null;
+function watchHero() { if (!heroWatch) return; heroWatch.disconnect(); const h = document.querySelector('.hero'); if (h) heroWatch.observe(h); }
 function render() {
   const vk = [state.ready, state.onboard, state.tab, state.openGuide, state.pickCity && state.pickCity.id, !!state.sel].join('|');
   state._anim = vk !== state._vk; state._vk = vk;
@@ -635,6 +642,7 @@ function render() {
   icons(); countUp();
   if (!state.keep) window.scrollTo(0, 0);
   reveal();
+  watchHero();
   state.keep = false;
 }
 
@@ -690,26 +698,44 @@ document.addEventListener('click', e => {
 });
 
 // ---------- Başlat ----------
-(async function init() {
-  render();
-  let [cities, unis, emergency, guides, deals, places, duty, events] = await Promise.all([
-    api('cities', 'select=*&order=display_order'),
-    api('universities', 'select=*&order=short_name'),
-    api('emergency_and_pharmacies', 'select=*&type=eq.emergency'),
-    api('guides', 'select=*&order=display_order'),
-    api('sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc'),
-    api('places', 'select=*&order=brand,name'),
-    api('pharmacy_duty', `select=duty_date,pharmacy:pharmacy_directory(id,city_id,name,phone,address,map_url)&duty_date=eq.${today()}`),
-    api('events', `select=*&starts_at=gte.${today()}&order=starts_at`)
-  ]);
+const QUERIES = () => [
+  ['cities', 'select=*&order=display_order'],
+  ['universities', 'select=*&order=short_name'],
+  ['emergency_and_pharmacies', 'select=*&type=eq.emergency'],
+  ['guides', 'select=*&order=display_order'],
+  ['sponsors_and_deals', 'select=*&order=is_featured.desc,created_at.desc'],
+  ['places', 'select=*&order=brand,name'],
+  ['pharmacy_duty', `select=duty_date,pharmacy:pharmacy_directory(id,city_id,name,phone,address,map_url)&duty_date=eq.${today()}`],
+  ['events', `select=*&starts_at=gte.${today()}&order=starts_at`]
+];
+const ranks = new Map();  // öne çıkanlar arasında adil sıralama; açılış boyunca sabit kalır
+function useData([cities, unis, emergency, guides, deals, places, duty, events]) {
   // Kayıtlı veri eski olabilir: başka güne ait nöbetçiyi ve süresi dolan fırsatı gösterme
   duty = duty.filter(x => x.duty_date === today());
   deals = deals.filter(d => !d.expires_at || d.expires_at >= today());
-  places.forEach(p => p._r = Math.random());  // öne çıkanlar arasında adil sıralama
+  places.forEach(p => { if (!ranks.has(p.id)) ranks.set(p.id, Math.random()); p._r = ranks.get(p.id); });
   Object.assign(state, { cities, unis, emergency, guides, deals, events, places, duty, ready: true });
+}
+// Yazı yazılırken ekranı yeniden çizme: odak ve yazılanlar kaybolmasın
+function refreshView() {
+  if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  state.keep = true; render();
+}
+(async function init() {
+  // Cihazda son veriler varsa hemen onlarla açılır, güncelleri arkadan gelir
+  const saved = LIVE ? QUERIES().map(([t]) => cache.get(t)) : [];
+  const has = saved.length > 0 && saved.slice(0, 4).every(c => c && Array.isArray(c.d));
+  if (has) useData(saved.map(c => (c && Array.isArray(c.d) ? c.d : [])));
   render();
-  loadFx().then(() => { state.keep = true; render(); });
-  if (typeof Yorum !== 'undefined') Yorum.load().then(() => { state.keep = true; render(); });
+  if (has) { loadFx().then(refreshView); if (typeof Yorum !== 'undefined') Yorum.load().then(refreshView); }
+  const shown = has ? JSON.stringify(saved.map(c => (c ? c.d : []))) : '';
+  const fresh = await Promise.all(QUERIES().map(([t, q]) => api(t, q)));
+  useData(fresh);
+  if (!has) {
+    render();
+    loadFx().then(refreshView);
+    if (typeof Yorum !== 'undefined') Yorum.load().then(refreshView);
+  } else if (net.failed.length || JSON.stringify(fresh) !== shown) refreshView();
 })();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 

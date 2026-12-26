@@ -13,16 +13,16 @@
 <meta name="apple-mobile-web-app-title" content="Kampüs">
 <title>Kıbrıs Kampüs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://xpxhwuyqytnuyepaummh.supabase.co" crossorigin>
+<!-- Yazı tipi ilk çizimi bekletmesin -->
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>try{var t=localStorage.getItem('kk_theme')||'auto';if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>
-tailwind.config = { theme: { extend: {
-  colors: { ink:'#0a2530', sea:'#0e7c8a', foam:'#eef5f4', lemon:'#f3d43b' },
-  fontFamily: { display:['Bricolage Grotesque','system-ui','sans-serif'], body:['Figtree','system-ui','sans-serif'] }
-}}};
-</script>
 <style>
+  /* Kodlar yüklenirken görünen açılış ekranı */
+  .boot { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.25rem; font:800 1.25rem 'Bricolage Grotesque',system-ui,sans-serif; }
+  .boot-sun { width:4rem; height:4rem; border-radius:50%; background:#f3d43b; animation:bootSun 1s ease-in-out infinite alternate; }
+  @keyframes bootSun { from { transform:translateY(6px) scale(.9); } to { transform:translateY(-6px) scale(1.05); } }
   body { font-family:'Figtree',system-ui,sans-serif; background:#eef5f4; color:#0a2530; }
   .nav-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
   button:focus-visible, a:focus-visible { outline:3px solid #f3d43b; outline-offset:2px; }
@@ -57,10 +57,38 @@ tailwind.config = { theme: { extend: {
   nav button:active span { transform:scale(.9); }
   nav button span { transition:transform .15s ease, background-color .15s ease; }
   /* Hero manzarası. --t: döngülerin, --since: giriş animasyonlarının kaldığı yerden sürmesi için (app.js verir). */
-  .sun { position:absolute; right:1.375rem; top:9rem; width:5.25rem; height:5.25rem; border-radius:50%; background:#f3d43b; box-shadow:0 0 0 14px rgba(243,212,59,.16), 0 0 60px 22px rgba(243,212,59,.35); z-index:-1;
-    animation:rise 1.6s cubic-bezier(.2,.8,.2,1) calc(0s - var(--since,0s)) both, breathe 6s ease-in-out var(--t,0s) infinite; }
+  .sun { position:absolute; right:1.375rem; top:9rem; width:5.25rem; height:5.25rem; border-radius:50%; background:#f3d43b; box-shadow:0 0 60px 22px rgba(243,212,59,.35); z-index:-1; animation:rise 1.6s cubic-bezier(.2,.8,.2,1) calc(0s - var(--since,0s)) both; }
   @keyframes rise { from { transform:translateY(230px); } }
-  @keyframes breathe { 50% { box-shadow:0 0 0 24px rgba(243,212,59,.08), 0 0 80px 34px rgba(243,212,59,.3); } }
+  /* Dönen ışınlar ve nefes alan hale (yalnız transform/opacity, telefonu yormaz) */
+  .sun::before { content:""; position:absolute; inset:-34px; border-radius:50%; background:repeating-conic-gradient(rgba(243,212,59,.5) 0 7deg, transparent 7deg 30deg);
+    -webkit-mask:radial-gradient(closest-side, transparent 60%, #000 66%, transparent 100%); mask:radial-gradient(closest-side, transparent 60%, #000 66%, transparent 100%); animation:spin 24s linear var(--t,0s) infinite; }
+  .sun::after { content:""; position:absolute; inset:-14px; border-radius:50%; background:rgba(243,212,59,.18); animation:breathe 4s ease-in-out var(--t,0s) infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes breathe { 50% { transform:scale(1.22); opacity:.35; } }
+  /* Martılar */
+  .bird { position:absolute; left:0; width:26px; z-index:-1; transform:translateX(-40px); animation:fly 16s linear infinite; }
+  .bird svg { display:block; animation:flap .7s ease-in-out var(--t,0s) infinite alternate; }
+  @keyframes fly { 0% { transform:translate(-40px,0); } 30% { transform:translate(110px,-16px); } 65% { transform:translate(290px,6px); } 100% { transform:translate(470px,-22px); } }
+  @keyframes flap { from { transform:scaleY(1); } to { transform:scaleY(-.35); } }
+  /* Yıldızlar yalnız koyu temada */
+  .star { position:absolute; width:3px; height:3px; border-radius:50%; background:#fff; z-index:-1; opacity:0; }
+  html.dark .star { animation:twinkle 2.8s ease-in-out var(--t,0s) infinite; }
+  @keyframes twinkle { 50% { opacity:.9; transform:scale(1.5); } }
+  /* Manzara ekrandan çıkınca durur (pil) */
+  .hero.off *, .hero.off *::before, .hero.off *::after { animation-play-state:paused !important; }
+  /* Kartlar belirince resimleri zıplayarak gelir */
+  .rv.in .tile img { animation:artPop .7s cubic-bezier(.3,1.7,.5,1) .15s both; }
+  .rv.in .tile:nth-child(2n) img { animation-delay:.25s; }
+  .rv.in .tile:nth-child(n+3) img { animation-delay:.32s; }
+  .rv.in .tile:nth-child(n+5) img { animation-delay:.4s; }
+  @keyframes artPop { from { transform:scale(.3) rotate(-10deg); opacity:0; } }
+  /* "Yeni misin?" kartında geçen parıltı */
+  .shine { position:relative; overflow:hidden; }
+  .shine::after { content:""; position:absolute; top:0; bottom:0; left:0; width:40%; pointer-events:none; background:linear-gradient(105deg,transparent,rgba(14,124,138,.14),transparent); transform:translateX(-120%); animation:shine 5s ease-in-out var(--t,0s) infinite; }
+  @keyframes shine { 0%,65% { transform:translateX(-120%); } 90%,100% { transform:translateX(320%); } }
+  /* Seçilen sekmenin simgesi zıplar */
+  nav button.text-sea svg { animation:navPop .5s cubic-bezier(.3,1.7,.5,1) calc(0s - var(--since,0s)) both; }
+  @keyframes navPop { 0% { transform:scale(.6) translateY(4px); } }
   .cloud { position:absolute; left:0; height:14px; border-radius:99px; background:rgba(255,255,255,.14); z-index:-1; transform:translateX(-140px); animation:drift linear infinite; }
   .cloud::before { content:""; position:absolute; width:45%; height:22px; left:24%; bottom:3px; border-radius:99px; background:inherit; }
   @keyframes drift { from { transform:translateX(-140px); } to { transform:translateX(520px); } }
@@ -76,7 +104,7 @@ tailwind.config = { theme: { extend: {
   .word { display:inline-block; animation:word .7s cubic-bezier(.2,.9,.25,1.2) calc(var(--d) - var(--since,0s)) both; }
   @keyframes word { from { opacity:0; transform:translateY(26px) rotate(4deg); } }
   .quick { position:absolute; left:.75rem; right:.75rem; bottom:.75rem; display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; }
-  .quick button { border-radius:1rem; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.25); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-weight:600; font-size:.875rem; animation:pop .55s cubic-bezier(.2,.9,.3,1.3) calc(var(--d) - var(--since,0s)) both; }
+  .quick button { border-radius:1rem; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.25); font-weight:600; font-size:.875rem; animation:pop .55s cubic-bezier(.2,.9,.3,1.3) calc(var(--d) - var(--since,0s)) both; }
   .quick button:active { transform:scale(.95); }
   @keyframes pop { from { opacity:0; transform:scale(.6) translateY(14px); } }
   /* Kategori kartlarındaki resimler yavaşça süzülür */
@@ -154,9 +182,11 @@ tailwind.config = { theme: { extend: {
   .img-dark { display:none; } html.dark .img-light { display:none; } html.dark .img-dark { display:inline; }
   @media (prefers-reduced-motion: reduce){ *, *::before, *::after { transition:none !important; animation:none !important; } .boat { transform:translateX(70px); } }
 </style>
+<!-- Tailwind sınıfları (önceden üretilmiş, bkz. tailwind.config.js). Yukarıdaki stillerden sonra gelmeli. -->
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <div id="app" class="max-w-md mx-auto min-h-screen"></div>
+  <div id="app" class="max-w-md mx-auto min-h-screen"><div class="boot" aria-label="Kıbrıs Kampüs açılıyor"><span class="boot-sun"></span><b>Kıbrıs Kampüs</b></div></div>
   <script src="js/config.js"></script>
   <script src="js/butce.js"></script>
   <script src="js/yorum.js"></script>
