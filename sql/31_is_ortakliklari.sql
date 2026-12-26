@@ -17,6 +17,7 @@ create table public.partnerships (
 );
 alter table public.partnerships enable row level security;
 revoke all on public.partnerships from anon;
+grant select, insert, update, delete on public.partnerships to authenticated;
 create policy "admin all partnerships" on public.partnerships for all using (private.is_admin()) with check (private.is_admin());
 
 -- Aktif "öne çıkan" anlaşması mekânı otomatik öne çıkarır; biterse ya da silinirse geri alır
