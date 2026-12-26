@@ -436,7 +436,7 @@ async function run(fn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'tab': ST.table = id; ST.f = { q:'', city:'', st:'', type:'' }; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
+    case 'tab': ST.table = id; ST.rows = []; ST.f = { q:'', city:'', st:'', type:'' }; ST.editing = null; ST.msg = ''; if (id === 'home') return run(loadHome); if (id === 'dirbulk' || id === 'dutybulk') { ST.err = ''; return render(); } if (id === 'duty') return run(loadDuty); if (id === 'bulk') { ST.err = ''; return render(); } if (id === 'rapor') return run(loadReport); if (id === 'fb') return run(loadFb); return run(load);
     case 'new': ST.editing = {}; return render();
     case 'fb-partner': { const x = ST.fb.find(r => r.id === id); if (!x) return;
       ST.table = 'partnerships'; ST.f = { q:'', city:'', st:'', type:'' }; ST.rows = [];
