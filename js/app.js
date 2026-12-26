@@ -71,7 +71,7 @@ const store = {
   set(v) { try { localStorage.setItem('kk_sel', JSON.stringify(v)); } catch {} }
 };
 const state = { sel: store.get(), tab: 'home', pickCity: null, onboard: false,
-                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], gq: '', uq: '', places: [], duty: [], mekFilter: 'all', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
+                cities: [], unis: [], emergency: [], guides: [], deals: [], events: [], gq: '', uq: '', places: [], duty: [], mekFilter: 'all', mekCat: '', mq: '', fbPrefill: null, fbDraft: null, fbMsg: '', fx: null, openGuide: null, keep: false, ready: false };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Görünümler ----------
@@ -197,15 +197,42 @@ function featuredHome() {
   return `<section><div class="flex justify-between items-center mb-1 mt-2"><h2 class="font-display font-extrabold text-xl">Öne çıkan mekânlar</h2>
     <button data-act="tab" data-id="mekan" class="text-sea font-semibold text-sm">Tümü</button></div>${f.map(p => placeCard(p, PLACE_LABELS[p.type])).join('')}</section>`;
 }
+// Alt kategori, mekânın açıklamasından çıkarılır (desenler fold() sonrası metne uygulanır)
+const MEK_CATS = [
+  ['kafe', 'Kafe & kahve', 'food', /(?<!internet )kafe|kahve/],
+  ['yemek', 'Yemek', 'food', /restoran|lokanta|yemek|pizza|hamburger|doner|kebap|tavuk|sandvic|lahmacun|kofte|pide/],
+  ['tatli', 'Pastane & tatlı', 'food', /pastane|firin|simit|tatli|cikolata|dondurma|baklava|unlu/],
+  ['netkafe', 'İnternet kafe', 'food', /internet kafe/],
+  ['giyim', 'Giyim & ayakkabı', 'shopping', /giyim|ayakkabi/],
+  ['elektronik', 'Elektronik & telefon', 'shopping', /elektronik|telefon|bilgisayar|teknoloji/],
+  ['kitap', 'Kitap & kırtasiye', 'shopping', /kitap|kitabe|kirtasiye|fotokopi|baski/],
+  ['ev', 'Ev & market', 'shopping', /market|mobilya|ev gerec|\bev\b.*esya|yurt.*(esya|ihtiyac)/],
+  ['optik', 'Gözlükçü', 'shopping', /gozluk|optik/],
+  ['hediye', 'Hediyelik', 'shopping', /hediye|cicek|oyuncak/]
+];
+const T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'};
+const inCat = (p, c) => p.type === c[2] && c[3].test(fold(p.description));
+const chip = (act, id, on, l) => `<button data-act="${act}" data-id="${id}" aria-pressed="${on}" class="shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${on ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
+function mekanItems() {
+  const f = state.mekFilter, cat = MEK_CATS.find(c => c[0] === state.mekCat);
+  const words = fold(state.mq).split(/\s+/).filter(Boolean);
+  const list = myPlaces(['food', 'shopping'])
+    .filter(p => (f === 'all' || p.type === f) && (!cat || inCat(p, cat)))
+    .filter(p => { const t = fold([p.name, p.brand, p.description, p.address].join(' ')); return words.every(w => t.includes(w)); })
+    .sort((a, b) => (isFeat(b) - isFeat(a)) || (isFeat(a) ? a._r - b._r : a.name.localeCompare(b.name, 'tr')));
+  if (!list.length) return '<p class="text-sm text-ink/50 my-4">Aramana uyan mekân bulunamadı. Başka bir kelime dene ya da filtreyi kaldır.</p>';
+  return `<p class="text-xs text-ink/50 mb-2">${list.length} mekân</p>` + list.map(p => placeCard(p, T2[p.type])).join('');
+}
 function mekanView() {
-  const T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'}, all = myPlaces(['food', 'shopping']);
+  const all = myPlaces(['food', 'shopping']);
   const head = `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Öğrenci dostu mekânlar</h1><p class="text-ink/60 mb-4">${esc(state.sel.cityName)} için seçtiğimiz yerler.</p>`;
   if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.', 'bos-mekan') + bizApply();
-  const f = state.mekFilter, list = (f === 'all' ? all : all.filter(p => p.type === f))
-    .sort((a, b) => (isFeat(b) - isFeat(a)) || (isFeat(a) ? a._r - b._r : a.name.localeCompare(b.name, 'tr')));
-  const chip = (id, l) => `<button data-act="mekf" data-id="${id}" class="shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${f === id ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
-  return head + `<div class="flex gap-2 overflow-x-auto pb-2 mb-2">${chip('all', 'Tümü')}${chip('food', T2.food)}${chip('shopping', T2.shopping)}</div>
-    ${list.map(p => placeCard(p, T2[p.type])).join('')}
+  const f = state.mekFilter;
+  const cats = MEK_CATS.filter(c => (f === 'all' || c[2] === f) && all.some(p => inCat(p, c)));
+  return head + `<input id="mq" type="search" value="${esc(state.mq)}" placeholder="Mekân ara: ad, pizza, kitap, sokak…" aria-label="Mekân ara" class="w-full border border-ink/20 rounded-xl p-2.5 mb-3">
+    <div class="flex gap-2 overflow-x-auto pb-2 mb-1">${chip('mekf', 'all', f === 'all', 'Tümü')}${chip('mekf', 'food', f === 'food', T2.food)}${chip('mekf', 'shopping', f === 'shopping', T2.shopping)}</div>
+    <div class="flex flex-wrap gap-2 mb-3">${cats.map(c => chip('mekc', c[0], state.mekCat === c[0], c[1])).join('')}</div>
+    <div id="mlist">${mekanItems()}</div>
     <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>` + bizApply();
 }
 const EV_REF = 'Etkinlik başvurusu';
@@ -523,7 +550,8 @@ document.addEventListener('click', e => {
     case 'uni': {
       const u = state.unis.find(x => x.id === id);
       state.sel = { cityId: state.pickCity.id, cityName: state.pickCity.name, uniId: u.id, uniShort: u.short_name, uniName: u.name };
-      store.set(state.sel); state.onboard = false; state.pickCity = null; state.tab = 'home'; break;
+      store.set(state.sel); state.onboard = false; state.pickCity = null; state.tab = 'home';
+      state.mq = ''; state.mekCat = ''; state.mekFilter = 'all'; break;
     }
     case 'change': state.onboard = true; state.pickCity = null; state.openGuide = null; break;
     case 'tab': state.tab = id; state.openGuide = null; if (id === 'about') { state.fbPrefill = null; state.fbMsg = ''; state.fbDraft = null; } break;
@@ -539,7 +567,8 @@ document.addEventListener('click', e => {
     case 'bizapply': state.fbPrefill = { kind: 'oneri', ref: BIZ_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'evapply': state.fbPrefill = { kind: 'oneri', ref: EV_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about';
       render(); document.getElementById('fb_kind').scrollIntoView({ block: 'center' }); return;
-    case 'mekf': state.mekFilter = id; state.keep = true; break;
+    case 'mekf': state.mekFilter = id; state.mekCat = ''; state.keep = true; break;
+    case 'mekc': state.mekCat = state.mekCat === id ? '' : id; state.keep = true; break;
     case 'install': if (installEvt) { installEvt.prompt(); installEvt = null; } state.keep = true; break;
     case 'hideinstall': try { localStorage.setItem('kk_inst', '1'); } catch {} state.keep = true; break;
     case 'chk': {
@@ -581,6 +610,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 
 document.addEventListener('input', e => {
   if (e.target.id === 'uq') { state.uq = e.target.value; const l = document.getElementById('ulist'); if (l) { l.innerHTML = uniItems(); icons(); } return; }
+  if (e.target.id === 'mq') { state.mq = e.target.value; const l = document.getElementById('mlist'); if (l) { l.innerHTML = mekanItems(); icons(); } return; }
   if (e.target.id !== 'gq') return;
   state.gq = e.target.value; const el = document.getElementById('glist'); if (el) el.innerHTML = guideItems();
 });
