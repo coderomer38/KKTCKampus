@@ -200,15 +200,19 @@ function featuredHome() {
 function mekanView() {
   const T2 = {food: 'Yeme-İçme & Kafe', shopping: 'Alışveriş & Hediyelik'}, all = myPlaces(['food', 'shopping']);
   const head = `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Öğrenci dostu mekânlar</h1><p class="text-ink/60 mb-4">${esc(state.sel.cityName)} için seçtiğimiz yerler.</p>`;
-  if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.', 'bos-mekan');
+  if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.', 'bos-mekan') + bizApply();
   const f = state.mekFilter, list = (f === 'all' ? all : all.filter(p => p.type === f))
     .sort((a, b) => (isFeat(b) - isFeat(a)) || (isFeat(a) ? a._r - b._r : a.name.localeCompare(b.name, 'tr')));
   const chip = (id, l) => `<button data-act="mekf" data-id="${id}" class="shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${f === id ? 'bg-ink text-white' : 'bg-white text-ink/70'}">${l}</button>`;
   return head + `<div class="flex gap-2 overflow-x-auto pb-2 mb-2">${chip('all', 'Tümü')}${chip('food', T2.food)}${chip('shopping', T2.shopping)}</div>
     ${list.map(p => placeCard(p, T2[p.type])).join('')}
-    <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>`;
+    <p class="text-xs text-ink/40 mt-2">Öne çıkan mekânlar tanıtım amaçlı en üstte listelenir. Çalışma saatleri değişebilir, gitmeden önce ara.</p>` + bizApply();
 }
 const EV_REF = 'Etkinlik başvurusu';
+const BIZ_REF = 'İşletme başvurusu';
+const bizApply = () => `<div class="card p-4 mt-4"><b class="font-display text-lg">İşletmen burada yok mu?</b>
+  <p class="text-sm text-ink/60 my-1">Başvur, uygun bulursak listeye ekleyelim. Alkol veya şans oyunu sunan işletmeler listelenmez.</p>
+  <button data-act="bizapply" class="bg-ink text-white rounded-xl px-5 py-2 font-semibold mt-1">İşletmeni ekle</button></div>`;
 const EV_CATS = { konser: 'Konser', tiyatro: 'Tiyatro', kulup: 'Kulüp', spor: 'Spor', diger: 'Diğer' };
 function myEvents() {
   const s = state.sel, t = today();
@@ -414,7 +418,7 @@ function aboutView() {
       <label class="block text-sm font-semibold mb-1" for="fb_kind">Tür</label>
       <select id="fb_kind" class="w-full border border-ink/20 rounded-xl p-2 mb-3 bg-white">${opt('hata', 'Yanlış bilgi bildir')}${opt('oneri', 'Öneri')}${opt('diger', 'Diğer')}</select>
       <label class="block text-sm font-semibold mb-1" for="fb_msg">Mesajın</label>
-      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı, tarihi, saati, yeri ve düzenleyen' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
+      <textarea id="fb_msg" rows="5" maxlength="1000" placeholder="${pre.ref === EV_REF ? 'Etkinliğin adı, tarihi, saati, yeri ve düzenleyen' : pre.ref === BIZ_REF ? 'İşletmenin adı, adresi, telefonu, çalışma saatleri ve ne sattığı' : ''}" class="w-full border border-ink/20 rounded-xl p-2 mb-3">${esc(msg)}</textarea>
       <label class="block text-sm font-semibold mb-1" for="fb_contact">İletişim (isteğe bağlı)</label>
       <input id="fb_contact" maxlength="200" class="w-full border border-ink/20 rounded-xl p-2 mb-1" value="${esc(contact)}" placeholder="E-posta veya telefon">
       <p class="text-xs text-ink/40 mb-3">Yazarsan yalnızca sana dönmek için kullanırız.</p>
@@ -532,6 +536,7 @@ document.addEventListener('click', e => {
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'fb-send': sendFeedback(); return;
     case 'suggest': state.fbPrefill = { kind: 'oneri', ref: 'Şehir içeriği: ' + state.sel.cityName }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
+    case 'bizapply': state.fbPrefill = { kind: 'oneri', ref: BIZ_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
     case 'evapply': state.fbPrefill = { kind: 'oneri', ref: EV_REF }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about';
       render(); document.getElementById('fb_kind').scrollIntoView({ block: 'center' }); return;
     case 'mekf': state.mekFilter = id; state.keep = true; break;
