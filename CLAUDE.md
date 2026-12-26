@@ -4,7 +4,7 @@ KKTC'de okuyan üniversite öğrencileri için şehre ve üniversiteye özel reh
 Canlı: https://coderomer38.github.io/KKTCKampus/
 
 ## Yapı
-- Düz HTML + vanilla JS, Tailwind (CDN). Derleme aracı, `package.json` ve test paketi yok.
+- Düz HTML + vanilla JS, Tailwind. `package.json` ve test paketi yok. `admin.html` Tailwind CDN kullanır; uygulama `css/app.css` dosyasını kullanır (elle üretilir, bkz. aşağısı).
 - `index.html`, `js/app.js`: öğrenci uygulaması. `js/yorum.js`: puan ve yorumlar. `js/butce.js`: bütçe (veri yalnız cihazda).
 - `admin.html`: yönetim paneli. `js/config.js`: Supabase adresi ve `anon` anahtarı.
 - `sql/`: numaralı SQL dosyaları. Supabase SQL Editor'da elle çalıştırılır.
@@ -17,6 +17,7 @@ Canlı: https://coderomer38.github.io/KKTCKampus/
 - Hukuk, vergi ve resmî işlem konularında kesin tavsiye verme.
 - Önce kısa plan göster, onay al, sonra yap. "Nasıl yaparız?" sorusu anlatma isteğidir, yapma isteği değil.
 - `index.html`, `js/`, `sw.js` ya da uygulama kabuğundaki başka bir dosya değişince `sw.js` içindeki `V` sürümünü artır. Yeni kabuk dosyasını `SHELL` listesine ekle.
+- `index.html` ya da `js/` içine yeni bir Tailwind sınıfı ekleyince `npx -y tailwindcss@3.4.17 -o css/app.css --minify` çalıştır, dosyayı birlikte gönder.
 - Veritabanından gelen metni HTML'e basmadan önce `esc()` ile kaçır.
 - Yeni tabloda RLS aç. Yönetici yazma politikaları `private.is_admin()` şartına bağlanır. Koruma RLS'tedir, istemcideki rol kontrolüne güvenme.
 - Yeni bir veri toplanır ya da yeni bir dış servis eklenirse `gizlilik.html` dosyasını güncelle (Play veri güvenliği beyanı da etkilenebilir).
