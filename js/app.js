@@ -113,10 +113,10 @@ function onboardView() {
   const offline = !step2 && !state.cities.length ? '<p class="bg-white rounded-2xl p-4 text-sm">Bilgiler alınamadı. İnternet bağlantını kontrol edip uygulamayı tekrar aç.</p>' : '';
   const search = step2 && cityUnis().length > 4
     ? `<input id="uq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Üniversite ara" value="${esc(state.uq)}" class="w-full rounded-2xl px-5 py-3 mb-3 bg-white text-ink" aria-label="Üniversite ara">` : '';
-  return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10">
+  return `<main class="min-h-screen bg-ink text-white px-6 safe-top pb-10 ${state._anim ? 'ob-in' : ''}">
     <div class="rounded-3xl overflow-hidden mb-5 h-44"><img src="img/onboarding.webp" alt="" class="ob-img w-full h-44 object-cover" style="object-position:50% 42%" decoding="async" onerror="this.parentNode.remove()"></div>
     <p class="text-lemon font-semibold mb-2">Kıbrıs Kampüs</p>
-    <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?'}</h1>
+    <h1 class="font-display font-extrabold text-4xl leading-tight mb-2">${words((step2 ? esc(state.pickCity.name) + '’da hangi üniversitedesin?' : 'Hangi şehirde okuyorsun?').split(' '), .1)}</h1>
     <p class="text-white/60 mb-8">${step2 ? 'Rehber ve fırsatları üniversitene göre göstereceğiz.' : 'Seçimini istediğin zaman değiştirebilirsin.'}</p>
     ${search}<div id="ulist" class="text-ink">${offline}${list}</div>
     ${step2 ? `<button data-act="back" class="mt-2 text-white/70 underline">Şehri değiştir</button>` : ''}
@@ -238,7 +238,7 @@ function mekanItems() {
 }
 function mekanView() {
   const all = myPlaces(['food', 'shopping']);
-  const head = `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Öğrenci dostu mekânlar</h1><p class="text-ink/60 mb-4">${esc(state.sel.cityName)} için seçtiğimiz yerler.</p>`;
+  const head = banner('Öğrenci dostu mekânlar', `${esc(state.sel.cityName)} için seçtiğimiz yerler.`, 'bos-mekan');
   if (!all.length) return head + soon('Henüz mekân yok', 'Bu şehir için mekânlar yakında eklenecek.', 'bos-mekan') + bizApply();
   const f = state.mekFilter;
   const cats = MEK_CATS.filter(c => (f === 'all' || c[2] === f) && all.some(p => inCat(p, c)));
@@ -285,13 +285,13 @@ function eventsHome() {
 function eventsView() {
   const es = myEvents();
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
-    <h1 class="font-display font-extrabold text-3xl mb-1">Etkinlikler</h1><p class="text-ink/60 mb-4">Konser, tiyatro ve kulüp etkinlikleri. Tarih ve saat değişebilir, katılmadan önce düzenleyiciden teyit et.</p>` +
+    ${banner('Etkinlikler', 'Konser, tiyatro ve kulüp etkinlikleri. Tarih ve saat değişebilir, katılmadan önce düzenleyiciden teyit et.', 'bos-etkinlik')}` +
     (es.length ? es.map(eventCard).join('') : soon('Yaklaşan etkinlik yok', 'Yeni etkinlikler eklendikçe burada görünecek.', 'bos-etkinlik')) +
     evApply();
 }
 function dealsView() {
   const ds = myDeals();
-  return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-1">Fırsatlar</h1><p class="text-ink/60 mb-4">Öğrenci kimliğinle yararlanabileceğin teklifler.</p>` +
+  return banner('Fırsatlar', 'Öğrenci kimliğinle yararlanabileceğin teklifler.', '', '🏷️') +
     (ds.length ? ds.map(dealCard).join('') : soon('Henüz fırsat yok', 'Anlaşmalı mekânlar yakında burada olacak.')) + dealApply();
 }
 
@@ -326,7 +326,7 @@ function progress(g) {
   return { total: items.length, done: items.filter(x => done.includes(String(x.id))).length };
 }
 function bar(p) {
-  return `<div class="h-2 rounded-full bg-foam overflow-hidden"><div class="h-full bg-sea transition-all" style="width:${p.total ? p.done / p.total * 100 : 0}%"></div></div>`;
+  return `<div class="h-2 rounded-full bg-foam overflow-hidden"><div class="h-full bg-sea fill" style="width:${p.total ? p.done / p.total * 100 : 0}%"></div></div>`;
 }
 function md(t) {  // küçük Markdown: ## başlık, - madde, **kalın**
   const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -376,7 +376,7 @@ function guideItems() {
 }
 function guideList() {
   if (!myGuides().length) return soon('Rehber', 'Bu üniversite için henüz içerik eklenmedi.');
-  return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-3">Rehber</h1>
+  return `${banner('Rehber', 'Adım adım, işaretleyerek ilerle.', 'cat-kampus_yasam')}
     <input id="gq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Rehberde ara (örn. ikamet, hat, banka)" value="${esc(state.gq || '')}"
       class="w-full border border-ink/20 rounded-xl px-4 py-3 bg-white" aria-label="Rehberde ara">
     <div id="glist">${guideItems()}</div>`;
@@ -384,12 +384,11 @@ function guideList() {
 function guideDetail(g) {
   const items = g.checklist_json || [], done = chk.get(g.id), p = progress(g);
   return `<button data-act="gback" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Rehber</button>
-    <h1 class="font-display font-extrabold text-3xl leading-tight">${esc(g.title)}</h1>
-    <p class="text-ink/60 mt-1 mb-4">${esc(g.summary)}</p>
+    ${banner(esc(g.title), esc(g.summary), CAT_ICON[g.category] ? 'cat-' + g.category : '')}
     ${items.length ? `<section class="card p-4 mb-5"><div class="flex justify-between mb-2"><b>Yapılacaklar</b><span class="text-sm text-ink/60">${p.done}/${p.total}</span></div>${bar(p)}
       <div class="mt-3">${items.map(x => { const on = done.includes(String(x.id));
         return `<button data-act="chk" data-id="${esc(g.id)}" data-item="${esc(x.id)}" class="w-full flex items-center gap-3 text-left py-2">
-          <i data-lucide="${on ? 'check-circle-2' : 'circle'}" class="${on ? 'text-sea' : 'text-ink/30'}"></i>
+          <i data-lucide="${on ? 'check-circle-2' : 'circle'}" class="${on ? 'text-sea' : 'text-ink/30'}${state._popped === String(x.id) ? ' pop' : ''}"></i>
           <span class="${on ? 'line-through text-ink/40' : ''}">${esc(x.text)}</span></button>`; }).join('')}</div></section>` : ''}
     <div class="leading-relaxed">${md(g.content)}</div>
     ${placesSection(g)}
@@ -435,7 +434,7 @@ function settingsView() {
   const s = state.sel, h = t => `<h2 class="font-display font-extrabold text-lg mt-5 mb-2">${t}</h2>`;
   const link = (act, id, t, sub) => `<button data-act="${act}" ${id ? `data-id="${id}"` : ''} class="w-full card p-4 text-left flex items-center justify-between mb-2"><span><b>${t}</b>${sub ? `<br><span class="text-sm text-ink/60">${sub}</span>` : ''}</span><i data-lucide="chevron-right"></i></button>`;
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
-    <h1 class="font-display font-extrabold text-3xl leading-tight">Ayarlar</h1>
+    ${banner('Ayarlar', '', '', '⚙️')}
     ${h('Görünüm')}${seg('theme', themeStore.get(), [['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']])}
     ${h('Animasyonlar')}${seg('motion', motionStore.get(), [['on', 'Açık'], ['off', 'Kapalı']])}
     ${h('Seçimim')}${link('change', '', esc(s.uniShort) + ' · ' + esc(s.cityName), 'Şehri ve üniversiteyi değiştir')}
@@ -449,7 +448,7 @@ function aboutView() {
   const opt = (v, l) => `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`;
   const p = t => `<p class="mb-3">${t}</p>`;
   return `<button data-act="tab" data-id="home" class="flex items-center gap-1 text-sea font-semibold mt-2 mb-3"><i data-lucide="chevron-left"></i>Ana sayfa</button>
-    <h1 class="font-display font-extrabold text-3xl leading-tight mb-3">Hakkında ve gizlilik</h1>
+    ${banner('Hakkında ve gizlilik', '', '', '💬')}
     <div class="leading-relaxed text-[15px]">
       ${p('<b>Kıbrıs Kampüs</b>, KKTC’de okuyan öğrenciler için hazırlanmış bağımsız bir rehberdir. Resmî bir kurum değildir.')}
       ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Üniversite seçimin ve kontrol listesi ilerlemen bu cihazın tarayıcısında kalır. Seçtiğin şehir, anonim sayaç ve geri bildirim kayıtlarına eklenir.')}
@@ -499,6 +498,13 @@ function heroScene() {
     <div class="sea-wrap" aria-hidden="true">${wave('#7fd0cc', 124, 11, .45)}
       <div class="boat"><svg viewBox="0 0 46 34" width="46" height="34"><path d="M22 2v22H6Z" fill="#fff"/><path d="M25 8l13 16H25Z" fill="#f3d43b"/><path d="M2 26h42l-7 7H10Z" fill="#0a2530"/></svg></div>
       ${wave('#0e6673', 106, 7, .85)}${wave('#0a2530', 88, 5, .9)}</div>`;
+}
+// Diğer sayfaların başlığı: aynı deniz manzarasının kısa hali, yanında sayfanın resmi
+function banner(title, sub, img, emoji) {
+  const badge = img ? `<span class="badge"><img src="img/${img}.webp" alt="" decoding="async" onerror="this.parentNode.remove()"></span>`
+    : emoji ? `<span class="badge" aria-hidden="true">${emoji}</span>` : '';
+  return `<section class="hero mini mt-2 mb-4 ${badge ? 'has-badge' : ''}">${heroScene()}${badge}
+    <h1 class="font-display font-extrabold text-3xl leading-tight">${words(title.split(' '), .05)}</h1>${sub ? `<p class="text-white/80 text-sm mt-1">${sub}</p>` : ''}</section>`;
 }
 const words = (list, from) => list.map((w, i) => `<span class="word" style="--d:${(from + i * .09).toFixed(2)}s">${w}</span>`).join(' ');
 function welcomeCard() {
@@ -551,10 +557,10 @@ function tabContent() {
   if (state.tab === 'events') return eventsView();
   if (state.tab === 'butce') return budgetView();
   const items = state.emergency.filter(e => e.type === 'emergency' && (!e.city_id || e.city_id === s.cityId));
-  return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-4">Acil numaralar</h1>` +
+  return banner('Acil numaralar', 'Tek dokunuşla ara.', 'cat-acil') +
     items.map(e => `<a href="${telHref(e.phone)}" class="flex items-center justify-between card px-5 py-4 mb-3 active:scale-[.98]">
       <span class="font-display font-extrabold text-xl">${esc(e.name)}</span>
-      <span class="flex items-center gap-2 text-sea font-semibold">${esc(e.phone)}<i data-lucide="phone"></i></span></a>`).join('');
+      <span class="flex items-center gap-2 text-sea font-semibold">${esc(e.phone)}<i data-lucide="phone" class="sos-ic"></i></span></a>`).join('');
 }
 
 function navIndicator() {
@@ -601,10 +607,11 @@ function reveal() {
   if (still() || !('IntersectionObserver' in window)) return;
   watcher = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach((e, i) => {
     const el = e.target; seen.add(el.dataset.rv); watcher.unobserve(el);
-    el.style.transitionDelay = i * 70 + 'ms'; el.classList.add('in'); countMoney(el);
+    el.style.transitionDelay = Math.min(i, 6) * 70 + 'ms'; el.classList.add('in'); countMoney(el);
   }), { threshold: .12 });
-  document.querySelectorAll('.home > *').forEach(el => {
-    el.dataset.rv = el.textContent.trim().slice(0, 8);
+  if (state.tab === 'sos') return;
+  document.querySelectorAll('.home > *, main > *:not(.home):not(.hero):not(#glist):not(#mlist), #glist > *, #mlist > *').forEach(el => {
+    el.dataset.rv = el.textContent.trim().slice(0, 40);
     if (!seen.has(el.dataset.rv)) { el.classList.add('rv'); watcher.observe(el); }
   });
 }
@@ -643,6 +650,7 @@ function render() {
   if (!state.keep) window.scrollTo(0, 0);
   reveal();
   watchHero();
+  state._popped = null;
   state.keep = false;
 }
 
@@ -682,7 +690,7 @@ document.addEventListener('click', e => {
     case 'hideinstall': try { localStorage.setItem('kk_inst', '1'); } catch {} state.keep = true; break;
     case 'chk': {
       const k = String(b.dataset.item), cur = chk.get(id);
-      chk.set(id, cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]); state.keep = true; break;
+      chk.set(id, cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]); state._popped = cur.includes(k) ? null : k; state.keep = true; break;
     }
   }
   render();

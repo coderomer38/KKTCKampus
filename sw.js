@@ -1,6 +1,6 @@
 // Uygulama dosyaları önbellekten açılır (hızlı açılış). Güncelleme: V artınca yeni sürüm arkada iner,
 // bir sonraki açılışta görünür. Supabase ve döviz verisi burada ÖNBELLEĞE ALINMAZ.
-const V = 'kk-v22';
+const V = 'kk-v23';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/yorum.js', 'js/butce.js', 'js/config.js', 'manifest.json', 'gizlilik.html', 'sartlar.html'];
 const CDN = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];  // tailwind yalnız admin.html için
 // cache:'reload': tarayıcının HTTP önbelleğindeki eski dosya yeni sürüme karışmasın
