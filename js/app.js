@@ -440,6 +440,7 @@ function aboutView() {
     <div class="leading-relaxed text-[15px]">
       ${p('<b>Kıbrıs Kampüs</b>, KKTC’de okuyan öğrenciler için hazırlanmış bağımsız bir rehberdir. Resmî bir kurum değildir.')}
       ${p('<b>Hesap yok.</b> Üye girişi istemiyoruz. Üniversite seçimin ve kontrol listesi ilerlemen bu cihazın tarayıcısında kalır. Seçtiğin şehir, anonim sayaç ve geri bildirim kayıtlarına eklenir.')}
+      ${p('<b>Bütçem.</b> Bütçe ve harcama kayıtların yalnızca bu cihazda durur, bize gönderilmez.')}
       ${p('<b>Anonim sayaç.</b> Ara, Haritada aç ve İletişim düğmelerine basıldığında hangi yere basıldığını sayan anonim bir kayıt tutarız. Bir işletmeye, kendi düğmelerine toplam kaç kez basıldığını söyleyebiliriz. Kayıtta seçili şehrin bulunur; ad, e-posta, telefon veya cihaz konumu bulunmaz. Barındırma servislerinin (GitHub, Supabase) kendi teknik kayıtları olabilir.')}
       ${p('<b>Dış servisler.</b> Döviz kuru bir dış servisten alınır. Harita ve iletişim bağlantıları Google Haritalar, WhatsApp, Instagram gibi dış sitelere gider, oradaki gizlilik kuralları o sitelere aittir.')}
       ${p('<b>Bilgi doğruluğu.</b> Rehberler ve listeler bilgilendirme amaçlıdır. Kurallar, ücretler ve saatler değişebilir. İşlem öncesi resmî kaynaktan doğrula. Yanlış bir şey görürsen aşağıdan bildir.')}
@@ -488,6 +489,7 @@ function tabContent() {
     <div class="space-y-3">
       ${installCard()}
       ${localSoonCard()}
+      ${budgetCard()}
       ${fxCard()}
       ${pharmacyCard()}
       ${featuredHome()}
@@ -501,6 +503,7 @@ function tabContent() {
   if (state.tab === 'mekan') return mekanView();
   if (state.tab === 'deals') return dealsView();
   if (state.tab === 'events') return eventsView();
+  if (state.tab === 'butce') return budgetView();
   const items = state.emergency.filter(e => e.type === 'emergency' && (!e.city_id || e.city_id === s.cityId));
   return `<h1 class="font-display font-extrabold text-3xl mt-2 mb-4">Acil numaralar</h1>` +
     items.map(e => `<a href="tel:${esc(e.phone)}" class="flex items-center justify-between card px-5 py-4 mb-3 active:scale-[.98]">
@@ -563,7 +566,7 @@ document.addEventListener('click', e => {
       state.mq = ''; state.mekCat = ''; state.mekFilter = 'all'; break;
     }
     case 'change': state.onboard = true; state.pickCity = null; state.openGuide = null; break;
-    case 'tab': state.tab = id; state.openGuide = null; if (id === 'about') { state.fbPrefill = null; state.fbMsg = ''; state.fbDraft = null; } break;
+    case 'tab': state.tab = id; state.openGuide = null; if (id === 'butce') { state.bMonth = null; state.bForm = null; state.bMsg = ''; state.bDel = null; state.bEdit = false; state.bBudgetDraft = null; } if (id === 'about') { state.fbPrefill = null; state.fbMsg = ''; state.fbDraft = null; } break;
     case 'theme': themeStore.set(id); applyTheme(); state.keep = true; break;
     case 'theme-toggle': themeStore.set(isDark() ? 'light' : 'dark'); applyTheme(); state.keep = true; break;
     case 'motion': motionStore.set(id); applyTheme(); state.keep = true; break;
