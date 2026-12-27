@@ -392,6 +392,7 @@ function guideDetail(g) {
           <span class="${on ? 'line-through text-ink/40' : ''}">${esc(x.text)}</span></button>`; }).join('')}</div></section>` : ''}
     <div class="leading-relaxed">${md(g.content)}</div>
     ${placesSection(g)}
+    ${g.category === 'saglik' ? '<p class="text-sm mt-4">Güncel bilgi için resmî kaynak: <a href="https://saglik.gov.ct.tr" target="_blank" rel="noopener" class="text-sea font-semibold underline">Sağlık Bakanlığı (saglik.gov.ct.tr)</a></p>' : ''}
     <p class="text-xs text-ink/40 mt-6">Bilgilendirme amaçlıdır; kurallar, ücretler ve süreler değişebilir. İşlem öncesi resmî kaynaktan doğrula.</p>
     <button data-act="report" data-ref="${esc('Rehber: ' + g.title)}" class="${pill} mt-3"><i data-lucide="chevron-right" class="w-4 h-4"></i>Bilgi yanlış mı? Bildir</button>`;
 }
