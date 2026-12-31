@@ -34,8 +34,17 @@ const Yorum = (() => {
     if (!LIVE) return;
     try { const rows = await call('review_summary?select=place_id,n,avg'); ls.set('kk_c:review_summary', rows); summary = toMap(rows); }
     catch { const c = ls.get('kk_c:review_summary'); if (c) summary = toMap(c); }
-    // Hiç yorum yazmamış cihaz için numara üretme, sorgu da atma
-    if (summary && ls.get('kk_dev')) try { setWaiting(await call('rpc/my_reviews', { p_device: device() })); } catch {}
+    await mine();
+  }
+  // Özet, açılış verisiyle birlikte gelir (app.js); verilmezse cihazdaki son özet kullanılır
+  function use(rows) {
+    if (rows) ls.set('kk_c:review_summary', rows); else rows = ls.get('kk_c:review_summary');
+    if (rows) summary = toMap(rows);
+  }
+  // Hiç yorum yazmamış cihaz için numara üretme, sorgu da atma
+  async function mine() {
+    if (!LIVE || !ls.get('kk_dev')) return false;
+    try { setWaiting(await call('rpc/my_reviews', { p_device: device() })); return true; } catch { return false; }
   }
 
   const num = v => Number(v).toFixed(1).replace('.', ',');
@@ -151,5 +160,5 @@ const Yorum = (() => {
   });
   window.addEventListener('popstate', shut);
 
-  return { load, badge };
+  return { load, use, mine, badge };
 })();
