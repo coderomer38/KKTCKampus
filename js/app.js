@@ -24,23 +24,29 @@ const SAMPLE = {
 const net = { failed: [], cachedAt: 0 };
 // Son başarılı veriler cihazda saklanır; internet yokken örnek veri yerine bunlar gösterilir
 const cache = {
-  set(k, d) { try { localStorage.setItem('kk_c:' + k, JSON.stringify({ t: Date.now(), d })); } catch {} },
+  set(k, d) { try { localStorage.setItem('kk_c:' + k, JSON.stringify({ t: Date.now(), d })); return true; } catch { return false; } },
   get(k) { try { return JSON.parse(localStorage.getItem('kk_c:' + k)); } catch { return null; } }
 };
+// Cihazdaki kopyanın sürümü ve sunucuyla en son ne zaman doğrulandığı
+const ver = {
+  get() { try { return JSON.parse(localStorage.getItem('kk_v')) || {}; } catch { return {}; } },
+  set(v) { try { v ? localStorage.setItem('kk_v', JSON.stringify({ v, t: Date.now() })) : localStorage.removeItem('kk_v'); } catch {} }
+};
+const limit = ms => (window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);  // takılan bağlantı ekranı bekletmesin
 async function api(table, query = '') {
   if (!LIVE) return SAMPLE[table] || [];
   try {
-    const r = await fetch(`${C.SUPABASE_URL.trim().replace(/\/+$/, '')}/rest/v1/${table}?${query}`, {
+    const r = await fetch(`${C.SUPABASE_URL.trim().replace(/\/+$/, '')}/rest/v1/${table}?${query}`, { signal: limit(12000),
       headers: C.SUPABASE_ANON_KEY.trim().startsWith('eyJ')
         ? { apikey: C.SUPABASE_ANON_KEY.trim(), Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY.trim() }
         : { apikey: C.SUPABASE_ANON_KEY.trim() }
     });
     if (!r.ok) { let m = ''; try { m = (await r.json()).message; } catch {} throw new Error('HTTP ' + r.status + (m ? ': ' + m : '')); }
-    const data = await r.json(); cache.set(table, data); return data;
+    const data = await r.json(); cache.set(table, data); ver.set(null); return data;
   } catch (e) {
     console.warn('Veri alınamadı:', table, e); net.failed.push(table);
     const c = cache.get(table);
-    if (c && Array.isArray(c.d)) { net.cachedAt = net.cachedAt ? Math.min(net.cachedAt, c.t) : c.t; return c.d; }
+    if (c && Array.isArray(c.d)) { const t = Math.max(c.t, ver.get().t || 0); net.cachedAt = net.cachedAt ? Math.min(net.cachedAt, t) : t; return c.d; }
     return table === 'emergency_and_pharmacies' ? SAMPLE[table] : [];  // acil numaralar her zaman görünsün
   }
 }
@@ -699,7 +705,7 @@ document.addEventListener('click', e => {
     case 'theme': themeStore.set(id); applyTheme(); state.keep = true; break;
     case 'theme-toggle': themeStore.set(isDark() ? 'light' : 'dark'); applyTheme(); state.keep = true; break;
     case 'motion': motionStore.set(id); applyTheme(); state.keep = true; break;
-    case 'refresh': (async () => { try { const r = await navigator.serviceWorker.getRegistrations(); await Promise.all(r.map(x => x.unregister())); const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); } catch {} location.reload(); })(); return;
+    case 'refresh': ver.set(null); (async () => { try { const r = await navigator.serviceWorker.getRegistrations(); await Promise.all(r.map(x => x.unregister())); const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); } catch {} location.reload(); })(); return;
     case 'guide': state.openGuide = id; break;
     case 'gback': state.openGuide = null; break;
     case 'report': state.fbPrefill = { kind: 'hata', ref: b.dataset.ref }; state.fbDraft = null; state.fbMsg = ''; state.tab = 'about'; break;
@@ -754,22 +760,56 @@ function refreshView() {
   if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
   state.keep = true; render();
 }
+const savedData = () => QUERIES().map(([t]) => { const c = cache.get(t); return c && Array.isArray(c.d) ? c.d : null; });
+// Açılış verisi tek istekle gelir (sql/35). Cihazdaki sürüm güncelse sunucu listeyi hiç göndermez.
+// Fonksiyon yanıt vermezse tablolar eskisi gibi tek tek okunur.
+async function fetchAll() {
+  net.failed = []; net.cachedAt = 0;
+  const saved = LIVE ? savedData() : [], v = saved.length && saved.every(Boolean) ? ver.get().v : '';
+  if (LIVE) try {
+    const key = C.SUPABASE_ANON_KEY.trim();
+    const r = await fetch(`${C.SUPABASE_URL.trim().replace(/\/+$/, '')}/rest/v1/rpc/app_data?p_day=${today()}${v ? '&p_v=' + v : ''}`, { signal: limit(12000),
+      headers: Object.assign({ apikey: key }, key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!j.data) { ver.set(j.v); return { rows: saved, same: true }; }
+    const rows = QUERIES().map(([t]) => j.data[t]);
+    if (!rows.every(Array.isArray)) throw new Error('Eksik yanıt');
+    const stored = QUERIES().map(([t], i) => cache.set(t, rows[i])).every(Boolean);
+    ver.set(stored ? j.v : null);
+    return { rows, reviews: j.data.review_summary };
+  } catch (e) { console.warn('Toplu veri alınamadı, tablolar tek tek okunuyor:', e); }
+  return { rows: await Promise.all(QUERIES().map(([t, q]) => api(t, q))), single: true };
+}
+const hasYorum = typeof Yorum !== 'undefined';
+let syncing = false, syncedAt = 0, syncedDay = '';
+async function sync() {
+  if (syncing) return; syncing = true;
+  try {
+    const wasReady = state.ready, wasFailed = net.failed.length > 0, newDay = syncedDay !== today();
+    const r = await fetchAll();
+    useData(r.rows);
+    if (hasYorum && r.reviews) Yorum.use(r.reviews);
+    if (!net.failed.length) { syncedAt = Date.now(); syncedDay = today(); }
+    if (!wasReady) render(); else if (!r.same || wasFailed || newDay) refreshView();
+    if (hasYorum && r.single) Yorum.load().then(refreshView);
+  } finally { syncing = false; }
+}
 (async function init() {
   // Cihazda son veriler varsa hemen onlarla açılır, güncelleri arkadan gelir
-  const saved = LIVE ? QUERIES().map(([t]) => cache.get(t)) : [];
-  const has = saved.length > 0 && saved.slice(0, 4).every(c => c && Array.isArray(c.d));
-  if (has) useData(saved.map(c => (c && Array.isArray(c.d) ? c.d : [])));
+  const saved = LIVE ? savedData() : [];
+  if (saved.length && saved.slice(0, 4).every(Boolean)) { useData(saved.map(d => d || [])); syncedDay = today(); }
+  if (hasYorum) Yorum.use();
   render();
-  if (has) { loadFx().then(refreshView); if (typeof Yorum !== 'undefined') Yorum.load().then(refreshView); }
-  const shown = has ? JSON.stringify(saved.map(c => (c ? c.d : []))) : '';
-  const fresh = await Promise.all(QUERIES().map(([t, q]) => api(t, q)));
-  useData(fresh);
-  if (!has) {
-    render();
-    loadFx().then(refreshView);
-    if (typeof Yorum !== 'undefined') Yorum.load().then(refreshView);
-  } else if (net.failed.length || JSON.stringify(fresh) !== shown) refreshView();
+  loadFx().then(refreshView);
+  if (hasYorum) Yorum.mine().then(ok => ok && refreshView());
+  await sync();
 })();
+// Uygulama arkada açık kaldıysa dönünce tazele: dünün nöbetçi eczanesi "Bugün" diye görünmesin
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !state.ready) return;
+  if (syncedDay !== today() || Date.now() - syncedAt > 30 * 6e4) { sync(); loadFx().then(refreshView); }
+});
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 document.addEventListener('input', e => {

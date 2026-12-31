@@ -421,11 +421,12 @@ function yorumView() {
 async function loadReport() {
   const since = addDays(today(), -30);
   const [ev, pl, dl] = await Promise.all([
-    rest(`click_events?select=ref_type,ref_id,kind&created_at=gte.${since}&limit=10000`),
+    // Toplamı veritabanı yapar: API bir istekte en çok 1000 satır verir (sql/35)
+    rest(`rpc/click_report?p_since=${since}`).catch(() => rest(`click_events?select=ref_type,ref_id,kind&created_at=gte.${since}`)),
     rest('places?select=id,name'), rest('sponsors_and_deals?select=id,business_name')]);
   const names = {}; pl.forEach(x => names['place:' + x.id] = x.name); dl.forEach(x => names['deal:' + x.id] = x.business_name);
   const agg = {};
-  ev.forEach(e => { const k = e.ref_type + ':' + e.ref_id, a = agg[k] || (agg[k] = { call: 0, map: 0, contact: 0, total: 0 }); a[e.kind]++; a.total++; });
+  ev.forEach(e => { const k = e.ref_type + ':' + e.ref_id, a = agg[k] || (agg[k] = { call: 0, map: 0, contact: 0, total: 0 }); const n = +(e.n ?? 1); a[e.kind] += n; a.total += n; });
   ST.report = Object.entries(agg).map(([k, a]) => ({ name: names[k] || '(silinmiş kayıt)', type: k.split(':')[0] === 'deal' ? 'Fırsat' : 'Mekan', ...a })).sort((x, y) => y.total - x.total);
 }
 function reportView() {
